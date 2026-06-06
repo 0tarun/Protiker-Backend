@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '4.0.6'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'com.pothikar'
+version = '0.0.1-SNAPSHOT'
+description = 'protiker-backend'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral() // 👈 একদম ফ্রেশ এবং সিকিউর মেভেন সেন্ট্রাল
+}
+
+dependencies {
+    // 🧱 Spring Boot & Database
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'com.mysql:mysql-connector-j'
+    compileOnly 'org.projectlombok:lombok'
+    annotationProcessor 'org.projectlombok:lombok'
+
+    // 🔐 BCrypt password hashing (lightweight, no full Spring Security)
+    implementation 'org.springframework.security:spring-security-crypto:6.5.0'
+
+    // 🧪 Testing
+    testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+    testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+    testCompileOnly 'org.projectlombok:lombok'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    testAnnotationProcessor 'org.projectlombok:lombok'
+
+    // 📄 PDF ফাইল রিড করার অফিশিয়াল লাইব্রেরি
+    implementation 'org.apache.pdfbox:pdfbox:3.0.2'
+
+    // 🧩 JSON parsing for Gemini Embedding & Pinecone REST API responses
+    implementation 'com.google.code.gson:gson:2.11.0'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+}
