@@ -44,7 +44,12 @@ public class AuthService {
         user.setPreferredLanguage(Language.BN);
         user.setRegistered(true);
         user.setActive(true);
-        user.setSessionToken(UUID.randomUUID().toString());
+
+        if (request.getSessionToken() != null && !request.getSessionToken().isBlank()) {
+            user.setSessionToken(request.getSessionToken().trim());
+        } else {
+            user.setSessionToken(UUID.randomUUID().toString());
+        }
 
         User saved = userRepository.save(user);
 
@@ -97,5 +102,22 @@ public class AuthService {
         } catch (IllegalArgumentException e) {
             return Role.CITIZEN;
         }
+    }
+
+    /**
+     * Get currently logged-in user by session token.
+     */
+    public AuthResponse getCurrentUser(String token) {
+        Optional<User> optUser = userRepository.findBySessionToken(token);
+        if (optUser.isEmpty()) {
+            return AuthResponse.error("অসৎ অথবা মেয়াদোত্তীর্ণ সেশন।");
+        }
+        User user = optUser.get();
+        return AuthResponse.success(
+                user.getSessionToken(),
+                user.getName(),
+                user.getEmail(),
+                user.getRole().name()
+        );
     }
 }

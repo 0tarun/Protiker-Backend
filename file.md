@@ -1,1334 +1,1265 @@
-Based on everything we have built so far — login, registration, chat page, and dashboard — the next logical frontend feature is **Feature 2: Smart Document Automator**. It connects directly to the chat page (after Proti gives guidance, the user clicks "দলিল তৈরি করুন") and also works standalone from the dashboard.
-
-Here is your complete prompt.
+Here is your complete workflow integration prompt. Copy and paste the entire block.
 
 ---
 
 ```
-You are a senior React.js UI/UX engineer. Build the complete
-frontend for "Protiker" Feature 2 — Smart Document Automator.
-This feature lets users generate legally-formatted Bengali
-documents (complaint letters, legal notices, GD drafts) either
-from an existing AI chat session or standalone.
+You are a senior React.js engineer. Fix and establish the
+complete application workflow for "Protiker" — connecting
+the already-built frontend pages (chat, login, signup,
+dashboard) with the already-built Spring Boot backend
+(auth APIs + chatbot RAG APIs).
 
-Read every section fully before writing any code.
-This prompt is fully self-contained and connects to the
-existing login, chat, and dashboard pages already built.
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PROJECT CONTEXT — WHAT IS ALREADY BUILT
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Already built and must be consistent with:
-  /login          → LoginPage.jsx
-  /signup         → SignupPage.jsx
-  /dashboard      → DashboardPage.jsx + Sidebar.jsx
-  /chat           → ChatPage.jsx (AI Legal Guidance)
-
-This feature lives at:
-  /documents              → DocumentsPage.jsx
-                            (lists all documents)
-  /documents/new          → NewDocumentPage.jsx
-                            (document type picker)
-  /documents/create/:id   → DocumentFormPage.jsx
-                            (smart form + preview)
-  /documents/:id          → DocumentDetailPage.jsx
-                            (view + download)
-
-Navigation: "আমার দলিলপত্র" in the existing Sidebar
-already has this route. Make it active on these pages.
+Read every section fully before changing any file.
+Do NOT rebuild pages from scratch. Only wire them together.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DESIGN SYSTEM — COPY EXACTLY FROM EXISTING PAGES
+WHAT IS ALREADY BUILT — DO NOT REBUILD
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Colors (identical to login, dashboard, chat pages):
-  --primary         : #1D9E75
-  --primary-dark    : #0F6E56
-  --primary-deeper  : #064E3B
-  --primary-light   : #E1F5EE
-  --primary-glow    : rgba(29,158,117,0.15)
-  --amber           : #EF9F27
-  --amber-light     : #FAEEDA
-  --red             : #E24B4A
-  --red-light       : #FCEBEB
-  --blue            : #378ADD
-  --blue-light      : #E6F1FB
-  --green-soft      : #EAF3DE
-  --text-primary    : #1C1B1A
-  --text-secondary  : #4A4845
-  --text-muted      : #888780
-  --bg-page         : #F4F6F8
-  --bg-surface      : #FFFFFF
-  --border          : rgba(0,0,0,0.08)
-  --shadow-sm       : 0 1px 4px rgba(0,0,0,0.06)
-  --shadow-md       : 0 4px 16px rgba(0,0,0,0.08)
-  --shadow-lg       : 0 8px 32px rgba(0,0,0,0.12)
+Frontend pages (already exist):
+  ChatPage.jsx          → /chat (AI Legal Guidance)
+  LoginPage.jsx         → /login
+  SignupPage.jsx        → /signup
+  DashboardPage.jsx     → /dashboard
+  DocumentsPage.jsx     → /documents (and sub-routes)
 
-Typography:
-  Bengali : 'Hind Siliguri', sans-serif (400,500,600)
-  UI      : 'Inter', sans-serif (400,500,600)
+Backend APIs (already running at localhost:8080):
+  POST /api/auth/signup   → register new user
+  POST /api/auth/login    → login, returns JWT
+  GET  /api/auth/me       → get current user from JWT
+  POST /api/chat/session  → create chat session
+  POST /api/chat/message  → send message, get AI response
+  POST /api/chat/session/{id}/save → save case log
+  GET  /api/chat/session/{id}/pdf  → download PDF
 
-Layout (same as dashboard):
-  Sidebar : 260px fixed left
-  Content : margin-left 260px, padding 32px 40px
-  Min-width: 1024px, desktop only
-
-Import and reuse from existing project:
-  Sidebar.jsx        (unchanged — already built)
-  TopBar.jsx         (adapt title per page)
+Your ONLY job is:
+  1. Fix App.jsx routing
+  2. Build AuthContext correctly
+  3. Build the session token system
+  4. Fix Axios instance with interceptors
+  5. Fix each existing page to use real auth state
+  6. Establish the correct navigation flow
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-DATABASE REFERENCE (for mock data structure)
+THE CORRECT APPLICATION WORKFLOW
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Tables used by this feature (already designed):
+SCENARIO 1 — Brand new visitor (no session, no JWT):
+  1. Lands on "/" → redirected to "/chat"
+  2. ChatPage loads in ANONYMOUS mode
+     - Full chat UI visible and usable
+     - A session_token (UUID) is auto-generated
+       and stored in localStorage
+     - User can chat with Proti freely
+     - TopBar shows "লগইন করুন" button (no avatar)
+  3. User clicks "লগইন করুন"
+     - Saved intended destination in state
+     - Navigated to "/login"
+  4. User logs in successfully
+     - JWT + user info stored
+     - Navigated back to "/chat"
+     - TopBar now shows user avatar + name
+     - Chat history from anonymous session
+       is preserved (same session_token sent
+       to backend on signup, backend links it)
+  5. User can now also access:
+     "/dashboard", "/documents", etc.
 
-document_templates:
-  id, slug, name_bn, name_en, category_id,
-  addressed_to, legal_basis, is_mvp,
-  supports_bn, supports_en, display_order
+SCENARIO 2 — Returning logged-in user:
+  1. Opens browser → lands on "/"
+  2. App checks localStorage for JWT
+  3. JWT found → calls GET /api/auth/me
+  4. Valid response → user restored silently
+  5. Redirected to "/chat" (or last route)
+  6. TopBar shows user name + avatar
 
-template_fields:
-  id, template_id, field_key, label_bn, label_en,
-  placeholder_bn, field_type, select_options,
-  is_required, can_prefill_from_chat, hint_bn,
-  display_order
+SCENARIO 3 — Returning anonymous user:
+  1. Opens browser → lands on "/"
+  2. App checks localStorage for JWT → none found
+  3. session_token found in localStorage → reused
+  4. Lands on "/chat" in anonymous mode
+  5. Same chat history available if backend supports it
 
-generated_documents:
-  id, user_id, template_id, session_id (nullable),
-  language, generation_method, doc_status,
-  file_path, file_format, share_token,
-  share_expires_at, download_count, ai_draft_text
+SCENARIO 4 — Expired JWT:
+  1. User has old JWT in localStorage
+  2. App calls GET /api/auth/me → 401 response
+  3. JWT cleared from localStorage automatically
+  4. User treated as anonymous
+  5. Lands on "/chat" in anonymous mode
+  6. No error shown — silent graceful degradation
 
-document_field_values:
-  id, document_id, field_id, field_key,
-  field_value, prefilled_by_ai, was_edited
+SCENARIO 5 — User tries to access protected route:
+  Protected routes: /dashboard, /documents,
+                    /documents/new, /documents/*
+  1. Anonymous user navigates to "/dashboard"
+  2. App detects no JWT (not authenticated)
+  3. Saves intended path: "/dashboard"
+  4. Redirects to "/login"
+  5. After login: redirects to "/dashboard"
+     (not always to /chat)
 
-submission_guides:
-  id, template_id, office_name_bn, office_name_en,
-  bring_with_you_bn, instructions_bn, has_fee,
-  deadline_note_bn, free_aid_available,
-  free_aid_contact
-
-MVP templates (build these 3 first):
-  1. slug: 'unpaid-salary-notice'
-     name: "বকেয়া বেতন দাবি নোটিশ"
-     addressed_to: employer
-     law: Bangladesh Labour Act 2006, Sec 132
-
-  2. slug: 'illegal-eviction-complaint'
-     name: "অবৈধ উচ্ছেদ অভিযোগপত্র"
-     addressed_to: magistrate
-     law: House Rent Control Act 1991
-
-  3. slug: 'general-diary-draft'
-     name: "জিডি আবেদন (থানা)"
-     addressed_to: police
-     law: Code of Criminal Procedure 1898
+SCENARIO 6 — Authenticated user visits /login:
+  1. User is already logged in
+  2. Navigates to "/login" or "/signup"
+  3. Immediately redirected to "/chat"
+  4. Login/signup not shown to authenticated users
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PAGE 1 — DOCUMENTS LIST PAGE
-Route: /documents
-File : src/pages/DocumentsPage.jsx
+FILE 1 — src/utils/storage.js
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Uses existing Sidebar (active: "আমার দলিলপত্র").
+/**
+ * Centralized localStorage manager for Protiker.
+ * All storage keys in one place. Never use
+ * localStorage directly anywhere else.
+ */
 
-TOP BAR:
-  Left:
-    Page title: "আমার দলিলপত্র"
-    Hind Siliguri 24px weight 600 #1C1B1A
-    Sub: "আপনার তৈরি সকল আইনি দলিল"
-    Hind Siliguri 14px #4A4845
+const KEYS = {
+  JWT           : 'protiker_jwt',
+  USER          : 'protiker_user',
+  SESSION_TOKEN : 'protiker_session_token',
+  INTENDED_PATH : 'protiker_intended_path',
+  DOC_SESSION   : 'protiker_doc_session',
+  LANGUAGE      : 'protiker_language'
+}
 
-  Right:
-    Primary button: "+ নতুন দলিল তৈরি"
-      Background: linear-gradient(135deg,#1D9E75,#0F6E56)
-      Color: white, border: none, border-radius: 12px
-      Padding: 10px 24px
-      Font: Hind Siliguri 14px weight 500
-      Icon: FilePlus (lucide, 16px) left
-      Box-shadow: 0 4px 14px rgba(29,158,117,0.30)
-      Hover: deeper gradient, translateY(-1px)
-      On click: navigate to /documents/new
-
-STATS BAR (4 mini stat cards in a row, gap 16px):
-  Same style as dashboard stats but smaller.
-  Height: auto, padding: 16px 20px
-
-  Stat 1: total docs created | "মোট দলিল" | FileText
-  Stat 2: downloaded count   | "ডাউনলোড"  | Download
-  Stat 3: draft count        | "খসড়া"     | Edit
-  Stat 4: submitted count    | "জমা দেওয়া"| CheckCircle
-
-  Icon colors: #1D9E75 | #378ADD | #EF9F27 | #639922
-
-FILTER ROW (below stats, margin-top: 24px):
-  Display: flex, align-items: center,
-           justify-content: space-between
-
-  Left — filter tabs (pill group):
-    Background: white, border-radius: 10px
-    Border: 1px solid rgba(0,0,0,0.08)
-    Padding: 4px, display: inline-flex, gap: 4px
-
-    Tabs: "সব দলিল" | "খসড়া" | "তৈরি হয়েছে"
-          | "ডাউনলোড" | "জমা দেওয়া"
-
-    Active tab:
-      Background: #1D9E75, color: white
-      Border-radius: 7px, padding: 6px 16px
-      Font: Hind Siliguri 13px weight 500
-
-    Inactive tab:
-      Background: transparent, color: #4A4845
-      Padding: 6px 16px
-      Font: Hind Siliguri 13px
-      Hover: background #F4F6F8
-
-  Right — search + sort:
-    Search input (same style as dashboard TopBar):
-      Width: 220px, placeholder: "দলিল খুঁজুন..."
-
-    Sort dropdown:
-      Background: white
-      Border: 1px solid rgba(0,0,0,0.08)
-      Border-radius: 10px
-      Padding: 8px 14px
-      Font: Hind Siliguri 13px
-      Options: "সর্বশেষ" | "পুরনো" | "নাম অনুযায়ী"
-
-DOCUMENT CARDS GRID:
-  Display: grid
-  Grid-template-columns: repeat(3, 1fr)
-  Gap: 20px
-  Margin-top: 20px
-
-  Each document card:
-    Background   : white
-    Border       : 1px solid rgba(0,0,0,0.07)
-    Border-radius: 16px
-    Padding      : 20px
-    Cursor       : pointer
-    Transition   : all 200ms ease
-    Position     : relative
-
-    Hover:
-      Transform  : translateY(-3px)
-      Box-shadow : 0 8px 24px rgba(0,0,0,0.09)
-      Border-color: rgba(29,158,117,0.20)
-
-  CARD STRUCTURE:
-
-    TOP ROW (flex, space-between, align-start):
-      Left: document type icon container
-        44px × 44px, border-radius: 12px
-        Icon: FileText (lucide, 20px)
-
-      Right: 3-dot menu button (MoreVertical lucide)
-        28px × 28px, border-radius: 6px
-        Color: #888780
-        Hover: background #F4F6F8, color #1C1B1A
-
-        Dropdown menu (on click):
-          White card, border-radius: 10px
-          Box-shadow: shadow-md
-          Padding: 4px
-          Position: absolute, top: 52px, right: 20px
-          Z-index: 20
-          Width: 160px
-
-          Menu items:
-            Download (lucide 14px) "ডাউনলোড করুন"
-            Eye      (lucide 14px) "দেখুন"
-            Share2   (lucide 14px) "শেয়ার করুন"
-            Trash2   (lucide 14px) "মুছুন"
-              (red color on hover)
-
-          Each item: flex, gap 8px, padding 8px 12px
-          Border-radius: 7px, font 13px
-          Hover: background #F4F6F8
-
-    DOCUMENT NAME (margin-top: 14px):
-      Hind Siliguri 15px weight 600 #1C1B1A
-      Line-height: 1.4
-
-    STATUS PILL (margin-top: 8px):
-      Inline-flex, border-radius: 100px
-      Padding: 3px 10px, font Inter 11px weight 500
-
-      draft:
-        Background: #FAEEDA, color: #854F0B
-        Text: "খসড়া · Draft"
-      generated:
-        Background: #E6F1FB, color: #185FA5
-        Text: "তৈরি হয়েছে · Generated"
-      downloaded:
-        Background: #E1F5EE, color: #0F6E56
-        Text: "ডাউনলোড · Downloaded"
-      submitted:
-        Background: #EAF3DE, color: #3B6D11
-        Text: "জমা দেওয়া · Submitted"
-
-    META ROW (margin-top: 10px, flex, gap 12px):
-      Calendar icon (12px #888780) + date
-      Inter 12px #888780
-
-      If generation_method = "chat_linked":
-        MessageCircle icon (12px #1D9E75)
-        + "চ্যাট থেকে তৈরি"
-        Inter 12px #1D9E75
-
-    DIVIDER: 1px rgba(0,0,0,0.06) margin: 14px 0
-
-    BOTTOM ROW (flex, gap 8px):
-      Download button:
-        Flex: 1
-        Background: #E1F5EE
-        Border: none, border-radius: 8px
-        Padding: 8px
-        Color: #0F6E56, font: Inter 12px weight 500
-        Icon: Download (lucide, 14px)
-        Text: "PDF ডাউনলোড"
-        Hover: background #1D9E75, color white
-
-      View button:
-        36px × 36px, border-radius: 8px
-        Background: white
-        Border: 1px solid rgba(0,0,0,0.08)
-        Icon: Eye (lucide, 14px, #888780)
-        Hover: border-color #1D9E75, icon #1D9E75
-
-  EMPTY STATE (when no documents):
-    Centered, padding: 80px 0
-    Illustration: large FileX icon (lucide, 64px)
-    Color: rgba(0,0,0,0.12)
-    Text: "এখনো কোনো দলিল তৈরি হয়নি"
-    Hind Siliguri 18px weight 500 #888780
-    Sub: "প্রথম দলিল তৈরি করতে উপরের বোতামে ক্লিক করুন"
-    14px #888780, margin-top: 8px
-    Button: "+ নতুন দলিল তৈরি" (same as top bar)
-    Margin-top: 20px
-
-MOCK DOCUMENTS DATA (src/data/mockDocuments.js):
-
-export const mockDocuments = [
-  {
-    id: "doc-001",
-    templateSlug: "unpaid-salary-notice",
-    name: "বকেয়া বেতন দাবি নোটিশ",
-    status: "downloaded",
-    generationMethod: "chat_linked",
-    language: "bn",
-    format: "pdf",
-    createdAt: "2026-06-07T10:30:00",
-    downloadCount: 2,
-    iconBg: "#E1F5EE",
-    iconColor: "#1D9E75"
-  },
-  {
-    id: "doc-002",
-    templateSlug: "illegal-eviction-complaint",
-    name: "অবৈধ উচ্ছেদ অভিযোগপত্র",
-    status: "generated",
-    generationMethod: "standalone",
-    language: "bn",
-    format: "pdf",
-    createdAt: "2026-06-06T15:20:00",
-    downloadCount: 0,
-    iconBg: "#E6F1FB",
-    iconColor: "#378ADD"
-  },
-  {
-    id: "doc-003",
-    templateSlug: "general-diary-draft",
-    name: "জিডি আবেদন (থানা)",
-    status: "draft",
-    generationMethod: "standalone",
-    language: "bn",
-    format: "pdf",
-    createdAt: "2026-06-04T09:00:00",
-    downloadCount: 0,
-    iconBg: "#FAEEDA",
-    iconColor: "#EF9F27"
+/**
+ * Get or create the anonymous session token.
+ * Always returns a valid UUID string.
+ * Never returns null.
+ */
+export const getSessionToken = () => {
+  let token = localStorage.getItem(KEYS.SESSION_TOKEN)
+  if (!token) {
+    token = crypto.randomUUID()
+    localStorage.setItem(KEYS.SESSION_TOKEN, token)
   }
-]
+  return token
+}
+
+/**
+ * Save JWT and user object after successful auth.
+ */
+export const saveAuth = (jwt, user) => {
+  localStorage.setItem(KEYS.JWT, jwt)
+  localStorage.setItem(KEYS.USER, JSON.stringify(user))
+}
+
+/**
+ * Get stored JWT. Returns null if not found.
+ */
+export const getJwt = () =>
+  localStorage.getItem(KEYS.JWT)
+
+/**
+ * Get stored user object. Returns null if not found.
+ */
+export const getStoredUser = () => {
+  const raw = localStorage.getItem(KEYS.USER)
+  try { return raw ? JSON.parse(raw) : null }
+  catch { return null }
+}
+
+/**
+ * Clear only auth data. Keep session_token so
+ * anonymous chat history is preserved.
+ */
+export const clearAuth = () => {
+  localStorage.removeItem(KEYS.JWT)
+  localStorage.removeItem(KEYS.USER)
+}
+
+/**
+ * Save the path the user was trying to reach
+ * before being redirected to login.
+ */
+export const saveIntendedPath = (path) =>
+  localStorage.setItem(KEYS.INTENDED_PATH, path)
+
+/**
+ * Get and immediately clear the intended path.
+ * Returns '/chat' as default fallback.
+ */
+export const consumeIntendedPath = () => {
+  const path = localStorage.getItem(KEYS.INTENDED_PATH)
+  localStorage.removeItem(KEYS.INTENDED_PATH)
+  return path || '/chat'
+}
+
+/**
+ * Save preferred language.
+ */
+export const saveLanguage = (lang) =>
+  localStorage.setItem(KEYS.LANGUAGE, lang)
+
+export const getLanguage = () =>
+  localStorage.getItem(KEYS.LANGUAGE) || 'bn'
+
+export default {
+  getSessionToken,
+  saveAuth,
+  getJwt,
+  getStoredUser,
+  clearAuth,
+  saveIntendedPath,
+  consumeIntendedPath,
+  saveLanguage,
+  getLanguage
+}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PAGE 2 — NEW DOCUMENT PICKER PAGE
-Route: /documents/new
-File : src/pages/NewDocumentPage.jsx
+FILE 2 — src/services/api.js
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-This page is shown when user clicks
-"+ নতুন দলিল তৈরি" from dashboard or documents list.
+/**
+ * Axios instance for all Protiker API calls.
+ * Automatically attaches JWT and session token.
+ * Handles 401 silently and 500 with toast.
+ */
 
-PAGE HEADER:
-  Back button: ChevronLeft (lucide, 20px) + "ফিরে যান"
-  Inter 14px #4A4845, cursor pointer
-  Hover: color #1D9E75
+import axios from 'axios'
+import storage from '../utils/storage'
 
-  Title: "কোন ধরনের দলিল চাই?"
-  Hind Siliguri 26px weight 600 #1C1B1A
-  Margin-top: 8px
+const api = axios.create({
+  baseURL: process.env.REACT_APP_API_URL
+            || 'http://localhost:8080/api',
+  timeout: 30000,
+  headers: { 'Content-Type': 'application/json' }
+})
 
-  Subtitle: "সমস্যা অনুযায়ী দলিলের ধরন বেছে নিন"
-  Hind Siliguri 14px #4A4845
-
-FROM CHAT BANNER (shown when sessionId exists in
-  localStorage or URL param):
-
-  Background   : linear-gradient(135deg,
-                   #E1F5EE, #F0FBF7)
-  Border       : 1px solid rgba(29,158,117,0.25)
-  Border-radius: 14px
-  Padding      : 18px 22px
-  Margin-top   : 24px
-  Display      : flex, align-items: center,
-                 gap: 14px
-
-  Left: Sparkles icon (lucide, 22px, #1D9E75)
-        in a circle: 40px, background #1D9E75,
-        color white, border-radius: 50%
-
-  Middle:
-    Title: "চ্যাট থেকে তথ্য স্বয়ংক্রিয়ভাবে পূরণ হবে"
-    Hind Siliguri 14px weight 600 #0F6E56
-    Sub: "Proti আপনার কথোপকথন থেকে দলিলের তথ্য
-          নিজেই ভরে দেবে।"
-    Hind Siliguri 13px #1D9E75, margin-top: 4px
-
-  Right:
-    "চ্যাটে ফিরুন" link button
-    Inter 13px #1D9E75, underline
-
-  ANIMATION on mount:
-    @keyframes bannerSlideIn:
-      from { opacity: 0; transform: translateX(-12px); }
-      to   { opacity: 1; transform: translateX(0); }
-    Duration: 300ms ease-out
-
-CATEGORY FILTER (horizontal scroll tabs):
-  Margin-top: 28px
-  Display: flex, gap: 8px, overflow-x: auto
-  Hide scrollbar (scrollbar-width: none)
-
-  "সব ধরন" (default active) + one per category:
-  "শ্রম অধিকার" | "বাড়িভাড়া" | "পারিবারিক সহিংসতা"
-  | "ভোক্তা অধিকার" | "জমি ও সম্পত্তি"
-  | "পুলিশ ও গ্রেফতার"
-
-  Each tab pill:
-    Padding: 7px 18px, border-radius: 100px
-    Font: Hind Siliguri 13px
-    Border: 1px solid rgba(0,0,0,0.10)
-    White-space: nowrap
-
-    Active: background #1D9E75, color white,
-            border-color: #1D9E75
-    Inactive: background white, color #4A4845
-    Hover: border-color #1D9E75, color #1D9E75
-
-DOCUMENT TEMPLATE CARDS GRID:
-  Display: grid
-  Grid-template-columns: repeat(3, 1fr)
-  Gap: 18px
-  Margin-top: 20px
-
-  Each template card:
-    Background   : white
-    Border       : 1.5px solid rgba(0,0,0,0.08)
-    Border-radius: 16px
-    Padding      : 22px
-    Cursor       : pointer
-    Transition   : all 200ms ease
-    Position     : relative
-
-    Hover:
-      Border     : 1.5px solid #1D9E75
-      Box-shadow : 0 8px 24px rgba(29,158,117,0.12)
-      Transform  : translateY(-3px)
-
-    Selected state (one can be selected):
-      Border     : 2px solid #1D9E75
-      Box-shadow : 0 0 0 4px rgba(29,158,117,0.12)
-      Background : #FAFFFE
-
-    MVP BADGE (top-right, position absolute):
-      Background: #EAF3DE
-      Color: #0F6E56
-      Font: Inter 10px weight 600
-      Padding: 3px 8px
-      Border-radius: 0 14px 0 8px
-      Text: "MVP"
-      Only shown for first 3 templates
-
-    TOP SECTION:
-      Icon container:
-        50px × 50px, border-radius: 14px
-        Icon: FileText (lucide, 22px)
-
-      Title (margin-top: 14px):
-        Hind Siliguri 15px weight 600 #1C1B1A
-
-      Law reference (margin-top: 6px):
-        Inter 11px #888780
-        Example: "Labour Act 2006 · Sec 132"
-
-      Description (margin-top: 10px):
-        Hind Siliguri 13px #4A4845
-        Line-height: 1.6
-
-    DIVIDER: 1px rgba(0,0,0,0.06), margin: 14px 0
-
-    BOTTOM SECTION (flex, space-between):
-      Addressed to:
-        Display: flex, gap: 6px, align-items: center
-        Building (lucide, 13px, #888780)
-        "বরাবর: employer_name"
-        Inter 12px #888780
-
-      Fields count:
-        Display: flex, gap: 6px, align-items: center
-        ListChecks (lucide, 13px, #888780)
-        "১০টি তথ্য প্রয়োজন"
-        Inter 12px #888780
-
-MOCK TEMPLATES (src/data/mockTemplates.js):
-
-export const mockTemplates = [
-  {
-    id: 1,
-    slug: "unpaid-salary-notice",
-    name_bn: "বকেয়া বেতন দাবি নোটিশ",
-    name_en: "Unpaid Salary Demand Notice",
-    category: "শ্রম অধিকার",
-    addressedTo: "মালিক / নিয়োগকর্তা",
-    legalBasis: "Labour Act 2006 · Sec 132",
-    description: "মালিক বেতন না দিলে এই নোটিশ পাঠান।",
-    fieldCount: 10,
-    isMvp: true,
-    iconBg: "#E1F5EE",
-    iconColor: "#1D9E75"
+/* ── REQUEST INTERCEPTOR ── */
+api.interceptors.request.use(
+  (config) => {
+    const jwt = storage.getJwt()
+    if (jwt) {
+      config.headers['Authorization'] = `Bearer ${jwt}`
+    }
+    config.headers['X-Session-Token'] =
+      storage.getSessionToken()
+    return config
   },
-  {
-    id: 2,
-    slug: "illegal-eviction-complaint",
-    name_bn: "অবৈধ উচ্ছেদ অভিযোগপত্র",
-    name_en: "Illegal Eviction Complaint",
-    category: "বাড়িভাড়া",
-    addressedTo: "নির্বাহী ম্যাজিস্ট্রেট",
-    legalBasis: "House Rent Control Act 1991",
-    description: "বাড়িওয়ালা জোরপূর্বক উচ্ছেদ করতে চাইলে।",
-    fieldCount: 10,
-    isMvp: true,
-    iconBg: "#E6F1FB",
-    iconColor: "#378ADD"
-  },
-  {
-    id: 3,
-    slug: "general-diary-draft",
-    name_bn: "জিডি আবেদন (থানা)",
-    name_en: "General Diary Draft",
-    category: "পুলিশ ও গ্রেফতার",
-    addressedTo: "ভারপ্রাপ্ত কর্মকর্তা, থানা",
-    legalBasis: "CrPC 1898",
-    description: "থানায় সাধারণ ডায়েরি করার জন্য।",
-    fieldCount: 10,
-    isMvp: true,
-    iconBg: "#FAEEDA",
-    iconColor: "#EF9F27"
-  },
-  {
-    id: 4,
-    slug: "wrongful-termination",
-    name_bn: "অন্যায় ছাঁটাই অভিযোগপত্র",
-    name_en: "Wrongful Termination Complaint",
-    category: "শ্রম অধিকার",
-    addressedTo: "শ্রম আদালত",
-    legalBasis: "Labour Act 2006 · Sec 26",
-    description: "বেআইনিভাবে চাকরি থেকে বরখাস্ত হলে।",
-    fieldCount: 9,
-    isMvp: false,
-    iconBg: "#E1F5EE",
-    iconColor: "#1D9E75"
-  },
-  {
-    id: 5,
-    slug: "domestic-violence-complaint",
-    name_bn: "পারিবারিক সহিংসতা অভিযোগপত্র",
-    name_en: "Domestic Violence Complaint",
-    category: "পারিবারিক সহিংসতা",
-    addressedTo: "মহিলা ডেস্ক, পুলিশ",
-    legalBasis: "Domestic Violence Act 2010",
-    description: "পারিবারিক সহিংসতার শিকার হলে।",
-    fieldCount: 8,
-    isMvp: false,
-    iconBg: "#FCEBEB",
-    iconColor: "#E24B4A"
-  },
-  {
-    id: 6,
-    slug: "consumer-complaint",
-    name_bn: "ভোক্তা অধিকার অভিযোগপত্র",
-    name_en: "Consumer Rights Complaint",
-    category: "ভোক্তা অধিকার",
-    addressedTo: "DNCRP অফিস",
-    legalBasis: "Consumer Rights Act 2009",
-    description: "পণ্য বা সেবা নিয়ে প্রতারিত হলে।",
-    fieldCount: 7,
-    isMvp: false,
-    iconBg: "#FAEEDA",
-    iconColor: "#EF9F27"
+  (error) => Promise.reject(error)
+)
+
+/* ── RESPONSE INTERCEPTOR ── */
+api.interceptors.response.use(
+  (response) => response.data,
+
+  (error) => {
+    const status = error?.response?.status
+
+    if (status === 401) {
+      storage.clearAuth()
+      /* Do NOT redirect here — let AuthContext handle it.
+         Just reject so the caller can react. */
+    }
+
+    if (status >= 500) {
+      /* Dispatch a custom event for a global toast.
+         The App-level error boundary listens for this. */
+      window.dispatchEvent(new CustomEvent('protiker:api-error', {
+        detail: {
+          message: 'সার্ভারে সমস্যা হয়েছে। পরে চেষ্টা করুন।'
+        }
+      }))
+    }
+
+    return Promise.reject(error)
   }
-]
+)
 
-STICKY BOTTOM BAR (appears after template selected):
-  Position: fixed, bottom: 0
-  Left: 260px (sidebar width), right: 0
-  Background: white
-  Border-top: 1px solid rgba(0,0,0,0.08)
-  Box-shadow: 0 -4px 20px rgba(0,0,0,0.06)
-  Padding: 16px 40px
-  Display: flex, align-items: center,
-           justify-content: space-between
-  Z-index: 50
-
-  Left side:
-    Selected document name (Hind Siliguri 15px weight 600)
-    + law reference (Inter 12px #888780 below)
-
-  Right side (flex, gap: 12px):
-    "বাতিল করুন" button:
-      Background: white
-      Border: 1px solid rgba(0,0,0,0.10)
-      Border-radius: 10px
-      Padding: 10px 20px
-      Font: Inter 13px #4A4845
-
-    "এই দলিল তৈরি করুন →" button:
-      Background: linear-gradient(135deg,#1D9E75,#0F6E56)
-      Color: white, border: none
-      Border-radius: 10px, padding: 10px 24px
-      Font: Hind Siliguri 14px weight 500
-      Icon: ArrowRight (lucide, 16px) right
-      Box-shadow: 0 4px 14px rgba(29,158,117,0.30)
-
-  ANIMATION on appear:
-    @keyframes bottomBarIn:
-      from { transform: translateY(100%); opacity: 0; }
-      to   { transform: translateY(0); opacity: 1; }
-    Duration: 250ms ease-out
+export default api
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PAGE 3 — DOCUMENT FORM PAGE (Smart Form + Preview)
-Route: /documents/create/:templateSlug
-File : src/pages/DocumentFormPage.jsx
+FILE 3 — src/services/authService.js
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-This is the most important page.
-Layout: two-column split (no sidebar on this page)
-  Left  : 480px fixed — smart form
-  Right : flex 1 — live document preview
-
-LEFT COLUMN — FORM PANEL:
-  Background: white
-  Height: 100vh, overflow-y: auto
-  Border-right: 1px solid rgba(0,0,0,0.08)
-  Padding: 32px 32px 120px
-
-  PANEL HEADER:
-    Back link: ChevronLeft + "দলিল বেছে নিন"
-    Inter 13px #888780, margin-bottom: 24px
-
-    Document type badge:
-      Background: #E1F5EE, color: #0F6E56
-      Border-radius: 100px, padding: 4px 14px
-      Font: Inter 12px weight 500
-      Icon: FileText (lucide, 12px)
-
-    Title: template.name_bn
-      Hind Siliguri 20px weight 600 #1C1B1A
-      Margin-top: 10px
-
-    Law reference:
-      Inter 12px #888780, margin-top: 4px
-
-    PROGRESS BAR (margin-top: 16px):
-      Label row (flex space-between):
-        Left: "ধাপ {current} / {total}"
-              Inter 12px #888780
-        Right: "{percent}% সম্পন্ন"
-               Inter 12px #1D9E75
-
-      Bar track:
-        Height: 6px, background: #F0F2F5
-        Border-radius: 100px, margin-top: 6px
-
-      Bar fill:
-        Height: 100%, background: #1D9E75
-        Border-radius: 100px
-        Width: {percent}%
-        Transition: width 300ms ease
-
-  AI PREFILL NOTICE (shown if chat_linked):
-    Background: #E1F5EE
-    Border: 1px solid rgba(29,158,117,0.20)
-    Border-radius: 10px
-    Padding: 10px 14px
-    Margin-bottom: 20px
-    Display: flex, gap: 10px, align-items: center
-    Icon: Sparkles (lucide, 16px, #1D9E75)
-    Text: "Proti আপনার চ্যাট থেকে কিছু তথ্য
-           স্বয়ংক্রিয়ভাবে পূরণ করেছে।"
-    Hind Siliguri 13px #0F6E56
-
-  FORM FIELDS (dynamic, from template_fields):
-
-    Fields are divided into STEPS (groups of 3-4
-    related fields per step). Show one step at a time
-    with Next/Prev navigation at the bottom.
-
-    Steps for unpaid-salary-notice:
-      Step 1 "আবেদনকারীর তথ্য":
-        applicant_name, applicant_address,
-        applicant_phone
-      Step 2 "মালিকের তথ্য":
-        employer_name, employer_address
-      Step 3 "বেতন সংক্রান্ত তথ্য":
-        unpaid_months, monthly_salary,
-        employment_start_date
-      Step 4 "নোটিশের বিবরণ":
-        last_paid_date, notice_date
-
-    Each field renders based on field_type:
-
-    type = "text" or "phone":
-      Standard input (same style as auth pages)
-      Height: 48px
-      Left icon per field type
-
-    type = "textarea":
-      Min-height: 100px
-      Resize: vertical, max-height: 200px
-      Same border/focus styles
-
-    type = "date":
-      Date input, styled to match others
-      Right icon: Calendar (lucide)
-
-    type = "number":
-      Number input
-      Right: Bengali currency "৳" for salary fields
-
-    type = "address":
-      Textarea, min-height: 80px
-
-    type = "select":
-      Styled select (same as signup division)
-
-    AI PREFILLED FIELD STYLE:
-      If prefilled_by_ai = true AND value not empty:
-        Input border: 1.5px solid #5DCAA5 (lighter green)
-        Background: #F0FBF7
-        Right element: small badge "AI" instead of icon
-          Background: #1D9E75, color white
-          Font: Inter 10px weight 600
-          Border-radius: 4px, padding: 2px 5px
-        Below field hint:
-          "চ্যাট থেকে স্বয়ংক্রিয়ভাবে নেওয়া হয়েছে"
-          Inter 11px #1D9E75
-
-      User can edit prefilled values.
-      When edited: border goes back to normal focus state
-      Track: was_edited = true in state
-
-    FIELD LABEL:
-      Hind Siliguri 13px weight 500 #4A4845
-      Required star: #E24B4A
-      Margin-bottom: 6px
-
-    FIELD HINT (below input, if hint_bn exists):
-      Hind Siliguri 12px #888780, margin-top: 4px
-
-    FIELD ERROR (on blur validation):
-      Same style as auth pages
-      AlertCircle icon + Bengali error text
-
-  STEP NAVIGATION (fixed bottom of form panel):
-    Position: sticky, bottom: 0
-    Background: white
-    Border-top: 1px solid rgba(0,0,0,0.08)
-    Padding: 16px 32px
-    Display: flex, justify-content: space-between
-
-    Prev button (if not first step):
-      Background: white
-      Border: 1px solid rgba(0,0,0,0.10)
-      Border-radius: 10px, padding: 10px 20px
-      Icon: ChevronLeft (lucide, 16px) left
-      Text: "আগের ধাপ"
-      Font: Inter 13px #4A4845
-
-    Next button (if not last step):
-      Background: #1D9E75, color white
-      Border-radius: 10px, padding: 10px 24px
-      Text: "পরের ধাপ"
-      Icon: ChevronRight (lucide, 16px) right
-      Font: Inter 13px weight 500
-      Hover: #0F6E56
-
-    Generate button (on last step):
-      Background: linear-gradient(135deg,#1D9E75,#0F6E56)
-      Color: white, border: none
-      Border-radius: 10px, padding: 12px 28px
-      Font: Hind Siliguri 15px weight 600
-      Icon: FileCheck (lucide, 18px) left
-      Text: "দলিল তৈরি করুন"
-      Box-shadow: 0 4px 14px rgba(29,158,117,0.30)
-
-      Loading state:
-        Spinner animation, text: "তৈরি হচ্ছে..."
-        Simulate 2000ms delay
-
-RIGHT COLUMN — LIVE PREVIEW PANEL:
-  Background: #F4F6F8
-  Height: 100vh, overflow-y: auto
-  Padding: 32px
-
-  PANEL HEADER:
-    "দলিলের পূর্বরূপ"
-    Inter 14px weight 500 #888780
-    Flex row with language toggle right:
-      "বাংলা | English" pill toggle
-      Same style as auth LanguageToggle component
-
-  DOCUMENT PREVIEW CARD:
-    Background: white
-    Border-radius: 12px
-    Box-shadow: shadow-md
-    Padding: 40px
-    Min-height: 600px
-    Font-family: 'Hind Siliguri'
-    Position: relative
-
-    DOCUMENT HEADER:
-      Center aligned
-
-      Organization line:
-        "গণপ্রজাতন্ত্রী বাংলাদেশ সরকার"
-        (if addressed_to = government office)
-        OR blank
-        Inter 11px #888780
-
-      Document title (large):
-        Hind Siliguri 18px weight 600 #1C1B1A
-        Border-bottom: 2px solid #1D9E75
-        Padding-bottom: 8px, margin-bottom: 16px
-
-      Reference + date row:
-        Reference: "বিষয়: {document subject}"
-        Date: current date in Bengali format
-        Font: Hind Siliguri 13px #4A4845
-
-    DOCUMENT BODY:
-      The preview renders the actual Bengali legal
-      text of the document, with user-filled values
-      highlighted in green.
-
-      Highlighted value spans:
-        Background: rgba(29,158,117,0.10)
-        Color: #0F6E56
-        Border-radius: 3px
-        Padding: 0 3px
-
-      Empty field placeholders (not yet filled):
-        Background: #FAEEDA
-        Color: #854F0B
-        Border-radius: 3px
-        Border-bottom: 1px dashed #EF9F27
-        Padding: 0 3px
-        Text: "______" or field label
-
-      Hind Siliguri 14px #1C1B1A, line-height: 1.85
-
-    DOCUMENT TEMPLATE TEXT (for each MVP template):
-
-    For unpaid-salary-notice:
-    "বরাবর,
-     {employer_name} সাহেব/মহোদয়,
-     {employer_address}
-
-     বিষয়: বকেয়া মজুরি পরিশোধের দাবিতে নোটিশ।
-
-     জনাব,
-     আমি {applicant_name}, আপনার প্রতিষ্ঠানে
-     {employment_start_date} তারিখ থেকে কর্মরত আছি।
-     আপনি বাংলাদেশ শ্রম আইন ২০০৬ এর ধারা ১৩২
-     লঙ্ঘন করে বিগত {unpaid_months} মাস যাবৎ আমার
-     প্রাপ্য মাসিক মজুরি {monthly_salary} টাকা
-     পরিশোধ করেননি।
-
-     অতএব, এই নোটিশ প্রাপ্তির ০৭ (সাত) কার্যদিবসের
-     মধ্যে সম্পূর্ণ বকেয়া মজুরি ও ক্ষতিপূরণ প্রদান
-     করার জন্য অনুরোধ করা হলো। অন্যথায় আইনানুগ
-     ব্যবস্থা নিতে বাধ্য হবো।
-
-                              বিনীত,
-                              {applicant_name}
-                              {applicant_address}
-                              মোবাইল: {applicant_phone}
-                              তারিখ: {notice_date}"
-
-    For illegal-eviction-complaint:
-    Similar structure with relevant fields.
-
-    For general-diary-draft:
-    Similar structure with relevant fields.
-
-    SUBMISSION GUIDE (below document body):
-      Divider: 1px dashed rgba(0,0,0,0.12), margin: 28px 0
-
-      Section title: "জমা দেওয়ার নির্দেশনা"
-        Flex row: Compass (lucide, 16px, #378ADD) + text
-        Inter 13px weight 600 #185FA5
-
-      Guide box:
-        Background: #E6F1FB
-        Border: 1px solid rgba(55,138,221,0.20)
-        Border-radius: 10px, padding: 16px
-
-        Office row:
-          Building2 (lucide, 14px, #378ADD)
-          "কোথায় যাবেন:" Inter 12px weight 500
-          Office name: Hind Siliguri 13px #1C1B1A
-
-        Bring items:
-          CheckCircle (lucide, 12px, #1D9E75)
-          "সাথে নিন:" + bulleted list
-          Hind Siliguri 13px #1C1B1A
-
-        Deadline:
-          Clock (lucide, 14px, #EF9F27)
-          Deadline text in amber color
-
-        Free aid:
-          Phone (lucide, 14px, #1D9E75)
-          NLASO: 16699
-
-  AFTER DOCUMENT GENERATED (doc_status = "generated"):
-
-    Replace Generate button with download actions.
-    Show success state in preview header:
-
-    Success toast (top of preview panel):
-      Background: #E1F5EE
-      Border: 1px solid rgba(29,158,117,0.25)
-      Border-radius: 10px, padding: 12px 16px
-      Flex row: CheckCircle icon + text
-      "দলিল সফলভাবে তৈরি হয়েছে!"
-      Hind Siliguri 14px weight 500 #0F6E56
-      ANIMATION: slideDown 300ms ease-out
-
-    Download action buttons (below preview card):
-      Row, gap: 12px
-
-      PDF download:
-        Background: #1D9E75, color white
-        Border-radius: 12px, padding: 12px 24px
-        Font: Hind Siliguri 14px weight 500
-        Icon: Download (lucide) + "PDF ডাউনলোড"
-        Full width
-
-      DOCX download:
-        Background: white
-        Border: 1.5px solid rgba(0,0,0,0.10)
-        Border-radius: 12px, padding: 12px 24px
-        Font: Hind Siliguri 14px
-        Icon: FileText + "DOCX ডাউনলোড"
-        Full width
-
-      Share link row:
-        Background: #F8F9FA
-        Border: 1px solid rgba(0,0,0,0.08)
-        Border-radius: 10px, padding: 10px 14px
-        Display: flex, gap: 8px, align-items: center
-
-        Share icon (Share2 lucide, 14px, #888780)
-        Link text: "protiker.app/doc/share/a7f3k2..."
-          Inter 12px #888780, flex: 1
-          Overflow: hidden, text-overflow: ellipsis
-
-        "কপি করুন" button:
-          Inter 12px weight 500 #1D9E75
-          Cursor: pointer, hover: underline
-          On click: copy to clipboard, change to
-          "কপি হয়েছে ✓" for 2000ms
-
-      Save to case log:
-        Background: white
-        Border: 1px solid rgba(0,0,0,0.08)
-        Border-radius: 10px, padding: 10px
-        Text: "কেস লগে সেভ করুন"
-        Hind Siliguri 14px #4A4845
-        Icon: BookOpen (lucide, 16px)
-        Display: flex, centered, gap: 8px
-        Hover: background #E1F5EE, color #0F6E56
+/**
+ * All authentication API calls.
+ * Returns response.data directly (api.js unwraps).
+ */
+
+import api from './api'
+import storage from '../utils/storage'
+
+/**
+ * Login with email and password.
+ * @param {string} email
+ * @param {string} password
+ * @returns {Promise<AuthResponse>}
+ */
+export const login = async (email, password) => {
+  const data = await api.post('/auth/login', {
+    email,
+    password
+  })
+  return data
+}
+
+/**
+ * Register a new account.
+ * Sends the existing session_token so the backend
+ * can link any anonymous chat history to this user.
+ * @param {SignupPayload} payload
+ * @returns {Promise<AuthResponse>}
+ */
+export const signup = async (payload) => {
+  const data = await api.post('/auth/signup', {
+    ...payload,
+    sessionToken: storage.getSessionToken()
+  })
+  return data
+}
+
+/**
+ * Fetch the currently logged-in user.
+ * Used on app load to restore session.
+ * Throws 401 if JWT is expired or invalid.
+ * @returns {Promise<User>}
+ */
+export const getCurrentUser = async () => {
+  const data = await api.get('/auth/me')
+  return data
+}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PAGE 4 — DOCUMENT DETAIL PAGE
-Route: /documents/:id
-File : src/pages/DocumentDetailPage.jsx
+FILE 4 — src/services/chatService.js
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Uses existing Sidebar.
-Shows the final generated document with all actions.
+/**
+ * All chat API calls for Feature 1.
+ */
 
-Layout: two-column (same as form page but static)
-  Left: 420px — document info + metadata
-  Right: flex 1 — document preview (read-only)
+import api from './api'
 
-LEFT PANEL — DOCUMENT INFO:
-  Background: white, height: 100vh, overflow-y: auto
-  Border-right: 1px solid rgba(0,0,0,0.08)
-  Padding: 32px
+/**
+ * Create a new chat session.
+ * Works for both anonymous and authenticated users.
+ * The session_token is attached automatically by
+ * the Axios interceptor.
+ * @returns {Promise<{sessionId: string}>}
+ */
+export const createSession = async () => {
+  const data = await api.post('/chat/session')
+  return data
+}
 
-  Back: ChevronLeft + "দলিলের তালিকা"
+/**
+ * Send a user message and get Proti's response.
+ * @param {string} sessionId
+ * @param {string} content
+ * @param {"text"|"voice"|"quick_chip"} inputMode
+ * @param {"bn"|"en"|"mixed"} language
+ * @returns {Promise<ChatMessageResponse>}
+ */
+export const sendMessage = async (
+  sessionId,
+  content,
+  inputMode = 'text',
+  language = 'bn'
+) => {
+  const data = await api.post('/chat/message', {
+    sessionId,
+    content,
+    inputMode,
+    language
+  })
+  return data
+}
 
-  Document icon (56px, centered):
-    Icon bg color per template
-    Icon: FileText (lucide, 26px)
-    Border-radius: 16px
+/**
+ * Save the current session as a Case Log.
+ * Requires authentication (JWT attached by interceptor).
+ * @param {string} sessionId
+ * @returns {Promise<{saved: boolean}>}
+ */
+export const saveSession = async (sessionId) => {
+  const data = await api.post(
+    `/chat/session/${sessionId}/save`
+  )
+  return data
+}
 
-  Document name:
-    Hind Siliguri 20px weight 600 #1C1B1A
-    Text-align: center, margin-top: 14px
-
-  Status pill (centered):
-    Same status pill styles from list page
-
-  META CARDS (2×2 grid, gap 12px, margin-top 20px):
-    Each: background #F8F9FA, border-radius 10px,
-          padding 12px, border 1px solid rgba(0,0,0,0.07)
-
-    Top-left : Calendar icon | "তৈরির তারিখ" | date
-    Top-right: Download icon  | "ডাউনলোড"    | count
-    Bot-left : Globe icon     | "ভাষা"        | "বাংলা"
-    Bot-right: FileType icon  | "ফরম্যাট"    | "PDF"
-
-    Label: Inter 11px #888780
-    Value: Hind Siliguri 14px weight 500 #1C1B1A
-
-  If generation_method = "chat_linked":
-    Link to source chat:
-      Background: #E1F5EE, border-radius: 10px
-      Padding: 12px 16px, margin-top: 16px
-      Display: flex, gap: 10px, align-items: center
-      MessageCircle icon (16px, #1D9E75)
-      "উৎস চ্যাট দেখুন →"
-      Hind Siliguri 13px #0F6E56, cursor pointer
-
-  FIELD VALUES SUMMARY:
-    Section title: "পূরণকৃত তথ্য"
-    Inter 12px weight 500 #888780 uppercase
-
-    Each filled field:
-      Padding: 10px 0
-      Border-bottom: 1px solid rgba(0,0,0,0.06)
-      Label: Inter 11px #888780
-      Value: Hind Siliguri 13px #1C1B1A
-
-      If prefilled_by_ai:
-        Small "AI" tag beside label
-        Background: #E1F5EE, color: #0F6E56
-        Font: Inter 9px, border-radius: 3px
-        Padding: 1px 4px
-
-  ACTION BUTTONS (bottom of left panel, sticky):
-    PDF: primary green button (full width)
-    DOCX: secondary border button (full width)
-    Delete: text button, red, margin-top 8px
-      "দলিল মুছুন" Hind Siliguri 13px #E24B4A
-      Hover: underline
-
-RIGHT PANEL — READ-ONLY PREVIEW:
-  Background: #F4F6F8, overflow-y: auto
-  Padding: 32px
-
-  Same document preview card as form page
-  (but read-only, no empty placeholders,
-   all values shown as green highlights)
-
-  Print button (top-right of preview):
-    Printer (lucide, 16px) + "প্রিন্ট করুন"
-    Background: white, border: 1px solid rgba(0,0,0,0.08)
-    Border-radius: 8px, padding: 7px 14px
-    Font: Inter 12px #4A4845
+/**
+ * Download the PDF summary of a session.
+ * Returns a Blob for download.
+ * @param {string} sessionId
+ * @returns {Promise<Blob>}
+ */
+export const downloadPdf = async (sessionId) => {
+  const response = await api.get(
+    `/chat/session/${sessionId}/pdf`,
+    { responseType: 'blob' }
+  )
+  return response
+}
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-STATE MANAGEMENT
+FILE 5 — src/context/AuthContext.jsx
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-No Redux. useState + useContext only.
+/**
+ * Global authentication state for Protiker.
+ *
+ * Provides:
+ *   user           — current user object or null
+ *   isAuthenticated— boolean
+ *   isLoading      — true during initial session restore
+ *   login()        — authenticate and store JWT
+ *   signup()       — register and store JWT
+ *   logout()       — clear auth and go to /chat
+ *
+ * On mount: tries to restore session from localStorage.
+ * If JWT exists but /me returns 401: clears silently.
+ */
 
-DocumentContext (src/context/DocumentContext.jsx):
+import React, {
+  createContext,
+  useContext,
+  useReducer,
+  useEffect,
+  useCallback
+} from 'react'
+import { useNavigate } from 'react-router-dom'
+import storage from '../utils/storage'
+import * as authService from '../services/authService'
 
-State shape:
-{
-  documents: Document[],
-  selectedTemplate: Template | null,
-  currentDocument: {
-    templateSlug: string,
-    sessionId: string | null,
-    language: "bn" | "en",
-    generationMethod: string,
-    fieldValues: {
-      [fieldKey]: {
-        value: string,
-        prefilledByAi: boolean,
-        wasEdited: boolean
+/* ── STATE ── */
+const initialState = {
+  user          : null,
+  isAuthenticated: false,
+  isLoading     : true   /* true until first /me check done */
+}
+
+/* ── REDUCER ── */
+const authReducer = (state, action) => {
+  switch (action.type) {
+
+    case 'AUTH_SUCCESS':
+      return {
+        ...state,
+        user           : action.payload,
+        isAuthenticated: true,
+        isLoading      : false
       }
-    },
-    currentStep: number,
-    totalSteps: number,
-    docStatus: "draft"|"generated"|"downloaded",
-    aiDraftText: string | null,
-    shareToken: string | null
-  } | null,
-  isGenerating: boolean,
-  activeFilter: string
-}
 
-Actions:
-  SELECT_TEMPLATE
-  SET_FIELD_VALUE
-  NEXT_STEP
-  PREV_STEP
-  SET_GENERATING
-  DOCUMENT_GENERATED
-  CLEAR_DOCUMENT
-  SET_FILTER
+    case 'AUTH_FAILURE':
+    case 'LOGOUT':
+      return {
+        ...state,
+        user           : null,
+        isAuthenticated: false,
+        isLoading      : false
+      }
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-CHAT → DOCUMENT BRIDGE
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    case 'SET_LOADING':
+      return { ...state, isLoading: action.payload }
 
-On the existing ChatPage.jsx, the "দলিল তৈরি করুন"
-button in StructuredResponse.jsx must:
-
-1. Save sessionId to localStorage:
-   localStorage.setItem('protiker_doc_session',
-   JSON.stringify({
-     sessionId: currentSessionId,
-     suggestedTemplate: "unpaid-salary-notice",
-     prefillData: {
-       applicant_name: "রফিকুল ইসলাম",
-       employer_name: "ABC Garments",
-       unpaid_months: "৩",
-       applicant_phone: "01711234567"
-     }
-   }))
-
-2. Navigate to /documents/new
-
-On NewDocumentPage.jsx mount:
-  Read localStorage 'protiker_doc_session'
-  If exists: show "from chat" banner
-             pre-select the suggested template
-             scroll to that template card
-
-On DocumentFormPage.jsx mount:
-  Read the same localStorage value
-  If exists: pre-fill fields where
-             can_prefill_from_chat = true
-             with values from prefillData
-             Mark those fields as prefilled_by_ai
-
-After document is generated:
-  Clear 'protiker_doc_session' from localStorage
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-MOCK DOCUMENT GENERATION (no backend yet)
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-In src/services/mockDocument.js:
-
-export const mockGenerateDocument = async (data) => {
-  await new Promise(r => setTimeout(r, 2000))
-  return {
-    success: true,
-    documentId: "doc-" + Date.now(),
-    shareToken: "share-" + Math.random()
-      .toString(36).slice(2, 9),
-    shareExpiresAt: new Date(
-      Date.now() + 7*24*60*60*1000
-    ).toISOString(),
-    aiDraftText: buildDraftText(data),
-    docStatus: "generated"
+    default:
+      return state
   }
 }
 
-const buildDraftText = (data) => {
-  const fields = data.fieldValues
-  if (data.templateSlug === "unpaid-salary-notice") {
-    return `বরাবর,
-${fields.employer_name?.value || "______"} সাহেব,
-${fields.employer_address?.value || "______"}
+/* ── CONTEXT ── */
+const AuthContext = createContext(null)
 
-বিষয়: বকেয়া মজুরি পরিশোধের দাবিতে নোটিশ।
+/* ── PROVIDER ── */
+export const AuthProvider = ({ children }) => {
+  const [state, dispatch] = useReducer(
+    authReducer,
+    initialState
+  )
+  const navigate = useNavigate()
 
-জনাব,
-আমি ${fields.applicant_name?.value || "______"},
-আপনার প্রতিষ্ঠানে কর্মরত আছি। আপনি বাংলাদেশ
-শ্রম আইন ২০০৬ এর ধারা ১৩২ লঙ্ঘন করে বিগত
-${fields.unpaid_months?.value || "______"} মাস যাবৎ
-আমার মাসিক মজুরি পরিশোধ করেননি।
+  /* ── RESTORE SESSION ON APP LOAD ── */
+  useEffect(() => {
+    const restoreSession = async () => {
+      const jwt = storage.getJwt()
 
-অতএব, এই নোটিশ প্রাপ্তির ০৭ কার্যদিবসের মধ্যে
-বকেয়া মজুরি পরিশোধের দাবি জানাচ্ছি।
+      if (!jwt) {
+        /* No JWT — anonymous mode */
+        dispatch({ type: 'AUTH_FAILURE' })
+        return
+      }
 
-                        বিনীত,
-                        ${fields.applicant_name?.value}
-                        ${fields.applicant_phone?.value}
-                        তারিখ: ${fields.notice_date?.value}`
+      try {
+        /* JWT exists — verify it with backend */
+        const response = await authService.getCurrentUser()
+        const user = response?.data || response
+
+        dispatch({ type: 'AUTH_SUCCESS', payload: user })
+      } catch (error) {
+        /* JWT invalid or expired — clear silently */
+        storage.clearAuth()
+        dispatch({ type: 'AUTH_FAILURE' })
+      }
+    }
+
+    restoreSession()
+  }, [])
+
+  /* ── LOGIN ── */
+  const login = useCallback(async (email, password) => {
+    dispatch({ type: 'SET_LOADING', payload: true })
+
+    try {
+      const response = await authService.login(
+        email, password
+      )
+      const { token, ...user } = response?.data || response
+
+      storage.saveAuth(token, user)
+      dispatch({ type: 'AUTH_SUCCESS', payload: user })
+
+      /* Go to intended path or /chat */
+      const destination = storage.consumeIntendedPath()
+      navigate(destination, { replace: true })
+
+      return { success: true }
+
+    } catch (error) {
+      dispatch({ type: 'SET_LOADING', payload: false })
+      const message = error?.response?.data?.message
+        || 'ইমেইল বা পাসওয়ার্ড সঠিক নয়।'
+      return { success: false, message }
+    }
+  }, [navigate])
+
+  /* ── SIGNUP ── */
+  const signup = useCallback(async (payload) => {
+    dispatch({ type: 'SET_LOADING', payload: true })
+
+    try {
+      const response = await authService.signup(payload)
+      const { token, ...user } = response?.data || response
+
+      storage.saveAuth(token, user)
+      dispatch({ type: 'AUTH_SUCCESS', payload: user })
+
+      /* Signup always goes to /chat */
+      navigate('/chat', { replace: true })
+
+      return { success: true }
+
+    } catch (error) {
+      dispatch({ type: 'SET_LOADING', payload: false })
+      const message = error?.response?.data?.message
+        || 'অ্যাকাউন্ট তৈরি করা সম্ভব হয়নি।'
+      return { success: false, message }
+    }
+  }, [navigate])
+
+  /* ── LOGOUT ── */
+  const logout = useCallback(() => {
+    storage.clearAuth()
+    dispatch({ type: 'LOGOUT' })
+    navigate('/chat', { replace: true })
+  }, [navigate])
+
+  /* ── ANONYMOUS CONTINUE ── */
+  const continueAnonymously = useCallback(() => {
+    /* Ensure session token exists */
+    storage.getSessionToken()
+    navigate('/chat', { replace: true })
+  }, [navigate])
+
+  const value = {
+    user            : state.user,
+    isAuthenticated : state.isAuthenticated,
+    isLoading       : state.isLoading,
+    login,
+    signup,
+    logout,
+    continueAnonymously
   }
-  return "দলিলের বিষয়বস্তু তৈরি হচ্ছে..."
+
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+    </AuthContext.Provider>
+  )
 }
 
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-ALL ANIMATIONS — COMPLETE LIST
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+/* ── HOOK ── */
+export const useAuth = () => {
+  const context = useContext(AuthContext)
+  if (!context) {
+    throw new Error(
+      'useAuth must be used inside AuthProvider'
+    )
+  }
+  return context
+}
 
-All in documents.css. CSS keyframes only.
-No libraries.
-
-1. cardIn         — doc cards appear (staggered 80ms)
-2. bannerSlideIn  — chat banner slides in from left
-3. bottomBarIn    — template sticky bar rises up
-4. stepTransition — form step slides left/right
-   @keyframes stepForward:
-     from { opacity: 0; transform: translateX(20px); }
-     to   { opacity: 1; transform: translateX(0); }
-   @keyframes stepBack:
-     from { opacity: 0; transform: translateX(-20px); }
-     to   { opacity: 1; transform: translateX(0); }
-   Duration: 200ms ease-out
-
-5. previewUpdate — preview re-renders when field typed
-   @keyframes previewFlash:
-     0%   { background: rgba(29,158,117,0.08); }
-     100% { background: transparent; }
-   Duration: 600ms ease-out
-   Apply to the changed value span
-
-6. generateLoading — spinner on generate button
-   @keyframes spin: 0.7s linear infinite
-
-7. successToast — success banner slides down
-   @keyframes slideDown:
-     from { opacity: 0; transform: translateY(-12px); }
-     to   { opacity: 1; transform: translateY(0); }
-   Duration: 300ms ease-out
-
-8. fieldPrefill — AI prefilled field highlight
-   @keyframes prefillPop:
-     0%   { background: rgba(29,158,117,0.20); }
-     100% { background: rgba(29,158,117,0.08); }
-   Duration: 800ms ease-out
-   Trigger when field is first prefilled
-
-9. progressFill — progress bar fills on step change
-   Width transition: 300ms ease
-
-10. copySuccess — "কপি হয়েছে ✓" flash
-    Color transition: #1D9E75 for 2s then back
+export default AuthContext
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-FILE STRUCTURE
+FILE 6 — src/components/routing/ProtectedRoute.jsx
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-src/
-├── pages/
-│   ├── DocumentsPage.jsx
-│   ├── NewDocumentPage.jsx
-│   ├── DocumentFormPage.jsx
-│   └── DocumentDetailPage.jsx
-├── components/
-│   └── documents/
-│       ├── DocumentCard.jsx
-│       ├── DocumentCardMenu.jsx
-│       ├── TemplateCard.jsx
-│       ├── CategoryFilter.jsx
-│       ├── SmartForm.jsx
-│       ├── FormField.jsx
-│       ├── StepNavigation.jsx
-│       ├── DocumentPreview.jsx
-│       ├── SubmissionGuide.jsx
-│       ├── DownloadActions.jsx
-│       ├── ShareLink.jsx
-│       ├── FromChatBanner.jsx
-│       └── DocumentEmptyState.jsx
-├── context/
-│   └── DocumentContext.jsx
-├── data/
-│   ├── mockDocuments.js
-│   ├── mockTemplates.js
-│   └── mockFields.js
-├── services/
-│   └── mockDocument.js
-└── styles/
-    └── documents.css
+/**
+ * Wraps routes that require authentication.
+ * If not authenticated: saves intended path,
+ * redirects to /login.
+ * While loading: shows full-screen spinner.
+ */
+
+import React from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+import storage from '../../utils/storage'
+
+const ProtectedRoute = ({ children }) => {
+  const { isAuthenticated, isLoading } = useAuth()
+  const location = useLocation()
+
+  if (isLoading) {
+    return <ProtikerLoadingScreen />
+  }
+
+  if (!isAuthenticated) {
+    /* Save where they were trying to go */
+    storage.saveIntendedPath(location.pathname)
+    return <Navigate to="/login" replace />
+  }
+
+  return children
+}
+
+/**
+ * Full-screen loading spinner shown while
+ * AuthContext checks the stored JWT on mount.
+ */
+const ProtikerLoadingScreen = () => (
+  <div style={{
+    display        : 'flex',
+    flexDirection  : 'column',
+    alignItems     : 'center',
+    justifyContent : 'center',
+    height         : '100vh',
+    background     : '#F4F6F8',
+    gap            : '20px'
+  }}>
+    <div style={{
+      width          : '56px',
+      height         : '56px',
+      background     : '#E1F5EE',
+      borderRadius   : '16px',
+      display        : 'flex',
+      alignItems     : 'center',
+      justifyContent : 'center',
+      fontSize       : '22px',
+      fontFamily     : "'Hind Siliguri', sans-serif",
+      fontWeight     : 600,
+      color          : '#0F6E56'
+    }}>
+      প্র
+    </div>
+
+    <div style={{
+      width          : '32px',
+      height         : '32px',
+      border         : '3px solid #E1F5EE',
+      borderTopColor : '#1D9E75',
+      borderRadius   : '50%',
+      animation      : 'protikerSpin 0.7s linear infinite'
+    }}/>
+
+    <style>{`
+      @keyframes protikerSpin {
+        to { transform: rotate(360deg); }
+      }
+    `}</style>
+
+    <p style={{
+      fontFamily : "'Hind Siliguri', sans-serif",
+      fontSize   : '14px',
+      color      : '#888780',
+      margin     : 0
+    }}>
+      লোড হচ্ছে...
+    </p>
+  </div>
+)
+
+export default ProtectedRoute
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE 7 — src/components/routing/PublicRoute.jsx
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Wraps routes that should NOT be accessible
+ * when already authenticated (login, signup).
+ * If authenticated: redirects to /chat.
+ */
+
+import React from 'react'
+import { Navigate } from 'react-router-dom'
+import { useAuth } from '../../context/AuthContext'
+
+const PublicRoute = ({ children }) => {
+  const { isAuthenticated, isLoading } = useAuth()
+
+  /* Wait for auth check before deciding */
+  if (isLoading) return null
+
+  if (isAuthenticated) {
+    return <Navigate to="/chat" replace />
+  }
+
+  return children
+}
+
+export default PublicRoute
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE 8 — src/App.jsx (FULL REPLACEMENT)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Root application component.
+ * Defines all routes and wraps with AuthProvider.
+ */
+
+import React, { useEffect, useState } from 'react'
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Navigate
+} from 'react-router-dom'
+
+import { AuthProvider } from './context/AuthContext'
+import ProtectedRoute  from './components/routing/ProtectedRoute'
+import PublicRoute     from './components/routing/PublicRoute'
+
+/* Pages — already built */
+import ChatPage         from './pages/ChatPage'
+import LoginPage        from './pages/LoginPage'
+import SignupPage       from './pages/SignupPage'
+import DashboardPage    from './pages/DashboardPage'
+import DocumentsPage    from './pages/DocumentsPage'
+import NewDocumentPage  from './pages/NewDocumentPage'
+import DocumentFormPage from './pages/DocumentFormPage'
+import DocumentDetailPage from './pages/DocumentDetailPage'
+
+/* Global error toast */
+import GlobalErrorToast from './components/common/GlobalErrorToast'
+
+const App = () => {
+  return (
+    <BrowserRouter>
+      {/*
+        AuthProvider must be INSIDE BrowserRouter
+        because it uses useNavigate internally.
+      */}
+      <AuthProvider>
+        <GlobalErrorToast />
+        <Routes>
+
+          {/* ── ROOT → CHAT ── */}
+          <Route
+            path="/"
+            element={<Navigate to="/chat" replace />}
+          />
+
+          {/* ── PUBLIC: accessible by anyone ── */}
+          {/*
+            /chat is intentionally PUBLIC.
+            Anonymous users can use the chatbot.
+            Auth state is read inside ChatPage
+            to show/hide the login button.
+          */}
+          <Route path="/chat" element={<ChatPage />} />
+
+          {/* ── AUTH: only for non-authenticated ── */}
+          <Route
+            path="/login"
+            element={
+              <PublicRoute>
+                <LoginPage />
+              </PublicRoute>
+            }
+          />
+          <Route
+            path="/signup"
+            element={
+              <PublicRoute>
+                <SignupPage />
+              </PublicRoute>
+            }
+          />
+
+          {/* ── PROTECTED: require JWT ── */}
+          <Route
+            path="/dashboard"
+            element={
+              <ProtectedRoute>
+                <DashboardPage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/documents"
+            element={
+              <ProtectedRoute>
+                <DocumentsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/documents/new"
+            element={
+              <ProtectedRoute>
+                <NewDocumentPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/documents/create/:templateSlug"
+            element={
+              <ProtectedRoute>
+                <DocumentFormPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/documents/:id"
+            element={
+              <ProtectedRoute>
+                <DocumentDetailPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* ── 404 FALLBACK ── */}
+          <Route
+            path="*"
+            element={<Navigate to="/chat" replace />}
+          />
+
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
+  )
+}
+
+export default App
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+FILE 9 — src/components/common/GlobalErrorToast.jsx
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+/**
+ * Listens for 'protiker:api-error' events dispatched
+ * by the Axios interceptor on 5xx errors.
+ * Shows a dismissible Bengali error toast.
+ */
+
+import React, { useState, useEffect } from 'react'
+
+const GlobalErrorToast = () => {
+  const [message, setMessage] = useState(null)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    const handler = (e) => {
+      setMessage(e.detail.message)
+      setVisible(true)
+      setTimeout(() => setVisible(false), 4000)
+    }
+    window.addEventListener('protiker:api-error', handler)
+    return () =>
+      window.removeEventListener('protiker:api-error', handler)
+  }, [])
+
+  if (!visible) return null
+
+  return (
+    <div style={{
+      position     : 'fixed',
+      top          : '24px',
+      right        : '24px',
+      zIndex       : 9999,
+      background   : '#FCEBEB',
+      border       : '1px solid rgba(226,75,74,0.25)',
+      borderRadius : '12px',
+      padding      : '14px 20px',
+      display      : 'flex',
+      alignItems   : 'center',
+      gap          : '12px',
+      boxShadow    : '0 8px 24px rgba(0,0,0,0.12)',
+      maxWidth     : '360px',
+      animation    : 'toastIn 300ms ease-out'
+    }}>
+      <span style={{ fontSize: '18px' }}>⚠️</span>
+      <p style={{
+        fontFamily : "'Hind Siliguri', sans-serif",
+        fontSize   : '14px',
+        color      : '#A32D2D',
+        margin     : 0,
+        flex       : 1,
+        lineHeight : 1.55
+      }}>
+        {message}
+      </p>
+      <button
+        onClick={() => setVisible(false)}
+        style={{
+          background : 'none',
+          border     : 'none',
+          cursor     : 'pointer',
+          color      : '#A32D2D',
+          fontSize   : '18px',
+          lineHeight : 1,
+          padding    : 0
+        }}
+        aria-label="বন্ধ করুন"
+      >
+        ×
+      </button>
+      <style>{`
+        @keyframes toastIn {
+          from { opacity: 0; transform: translateX(20px); }
+          to   { opacity: 1; transform: translateX(0); }
+        }
+      `}</style>
+    </div>
+  )
+}
+
+export default GlobalErrorToast
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CHANGES TO EXISTING PAGES
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Make ONLY the minimum changes needed to wire auth.
+Do NOT redesign or restructure these pages.
+
+── ChatPage.jsx ──
+
+1. Import useAuth at the top:
+   import { useAuth } from '../context/AuthContext'
+
+2. Inside the component:
+   const { isAuthenticated, user, logout } = useAuth()
+
+3. In the TopBar / Header area:
+   IF isAuthenticated:
+     Show user avatar circle (first letter of user.name)
+       40px circle, background #1D9E75, white text
+     Show user.name truncated (max 14 chars)
+       Inter 13px weight 500 white
+     Show logout icon button (LogOut lucide 16px)
+       On click: call logout()
+     Show "ড্যাশবোর্ড" link button → navigate('/dashboard')
+
+   IF NOT isAuthenticated:
+     Show "লগইন করুন" button:
+       Background: rgba(255,255,255,0.15)
+       Border: 1px solid rgba(255,255,255,0.25)
+       Border-radius: 8px, padding: 7px 16px
+       Font: Hind Siliguri 13px white
+       Hover: background rgba(255,255,255,0.25)
+       On click: navigate('/login')
+
+4. Import chatService and replace any mock API calls:
+   import * as chatService from '../services/chatService'
+
+   On component mount (useEffect):
+     Call chatService.createSession()
+     Store returned sessionId in state
+
+   On send message:
+     Call chatService.sendMessage(sessionId, content,
+                                  inputMode, language)
+     Handle the response to update messages state
+
+   On save case log button click:
+     If isAuthenticated:
+       Call chatService.saveSession(sessionId)
+       Show success feedback
+     Else:
+       Show prompt: "কেস লগ সেভ করতে লগইন করুন"
+       Navigate to /login
+
+   On PDF download button click:
+     Call chatService.downloadPdf(sessionId)
+     Trigger browser download:
+       const url = URL.createObjectURL(blob)
+       const a = document.createElement('a')
+       a.href = url
+       a.download = 'protiker-summary.pdf'
+       a.click()
+       URL.revokeObjectURL(url)
+
+── LoginPage.jsx ──
+
+1. Import useAuth:
+   import { useAuth } from '../context/AuthContext'
+
+2. Replace the mock login call:
+   const { login } = useAuth()
+
+3. In handleSubmit:
+   Remove any mock setTimeout logic.
+   Replace with:
+
+   const result = await login(email, password)
+   if (!result.success) {
+     setApiError(result.message)
+   }
+   /* Navigation is handled inside AuthContext.login() */
+
+4. "লগইন ছাড়া চালিয়ে যান" button:
+   import { useAuth } from '../context/AuthContext'
+   const { continueAnonymously } = useAuth()
+   On click: continueAnonymously()
+
+── SignupPage.jsx ──
+
+1. Import useAuth:
+   import { useAuth } from '../context/AuthContext'
+
+2. Replace the mock signup call:
+   const { signup } = useAuth()
+
+3. In handleSubmit:
+   Remove mock logic. Replace with:
+
+   const result = await signup({
+     name             : formData.name,
+     email            : formData.email,
+     password         : formData.password,
+     phone            : formData.phone || null,
+     role             : selectedRole,
+     preferredLanguage: formData.preferredLanguage,
+     division         : formData.division || null
+     /* sessionToken is added automatically
+        inside authService.signup() */
+   })
+
+   if (!result.success) {
+     setApiError(result.message)
+   }
+   /* Navigation handled inside AuthContext.signup() */
+
+4. "লগইন ছাড়া চালিয়ে যান" button:
+   const { continueAnonymously } = useAuth()
+   On click: continueAnonymously()
+
+── DashboardPage.jsx ──
+
+1. Import useAuth:
+   const { user, logout } = useAuth()
+
+2. Replace any hardcoded mockUser with real user:
+   Display user.name, user.role, user.division, etc.
+
+3. Sidebar logout menu item:
+   On click: logout()
+
+4. Any navigation to /documents must use:
+   import { useNavigate } from 'react-router-dom'
+   const navigate = useNavigate()
+   navigate('/documents')
+
+── Sidebar.jsx ──
+
+1. Import useAuth and useLocation:
+   const { user, logout } = useAuth()
+   const location = useLocation()
+
+2. Determine active nav item from location.pathname:
+   const isActive = (path) =>
+     location.pathname.startsWith(path)
+
+3. Show user name and role from useAuth in user card.
+
+4. Logout nav item: call logout() on click.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+ENVIRONMENT VARIABLE
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Create .env in the project root (if not exists):
+
+  REACT_APP_API_URL=http://localhost:8080/api
+
+Create .env.production for deployment:
+
+  REACT_APP_API_URL=https://api.protiker.app/api
+
+Never commit .env to git.
+Add to .gitignore:
+  .env
+  .env.local
+  .env.production
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CORS — SPRING BOOT BACKEND CHECK
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Verify your Spring Boot SecurityConfig.java has:
+
+  @Bean
+  public CorsConfigurationSource corsConfigurationSource() {
+    CorsConfiguration config = new CorsConfiguration();
+    config.setAllowedOrigins(List.of(
+      "http://localhost:3000",
+      "https://protiker.app"
+    ));
+    config.setAllowedMethods(List.of(
+      "GET","POST","PUT","PATCH","DELETE","OPTIONS"
+    ));
+    config.setAllowedHeaders(List.of(
+      "Authorization",
+      "Content-Type",
+      "X-Session-Token"
+    ));
+    config.setAllowCredentials(true);
+
+    UrlBasedCorsConfigurationSource source =
+      new UrlBasedCorsConfigurationSource();
+    source.registerCorsConfiguration("/**", config);
+    return source;
+  }
+
+If X-Session-Token is not in allowedHeaders,
+add it — the Axios interceptor sends it on
+every request.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+COMPLETE FLOW DIAGRAM (for reference)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+App starts
+  ↓
+AuthProvider mounts
+  ↓
+Check localStorage for JWT
+  ├── No JWT → dispatch AUTH_FAILURE
+  │            isLoading: false
+  │            User is anonymous
+  │
+  └── JWT found → call GET /api/auth/me
+        ├── 200 OK → dispatch AUTH_SUCCESS
+        │            isLoading: false
+        │            User is authenticated
+        │
+        └── 401 → clearAuth()
+                   dispatch AUTH_FAILURE
+                   isLoading: false
+                   User is anonymous
+  ↓
+Routes render
+  ├── "/" → Navigate to "/chat"
+  │
+  ├── "/chat" → ChatPage
+  │    ├── Anonymous: show "লগইন করুন" button
+  │    └── Authenticated: show user avatar + name
+  │
+  ├── "/login" → PublicRoute → LoginPage
+  │    └── If already auth: redirect to /chat
+  │
+  ├── "/signup" → PublicRoute → SignupPage
+  │    └── If already auth: redirect to /chat
+  │
+  ├── "/dashboard" → ProtectedRoute → DashboardPage
+  │    └── If not auth: save path, go to /login
+  │
+  └── "/documents/*" → ProtectedRoute → ...
+       └── If not auth: save path, go to /login
+
+User logs in via LoginPage:
+  → AuthContext.login() called
+  → Backend returns JWT + user
+  → storage.saveAuth(jwt, user)
+  → dispatch AUTH_SUCCESS
+  → storage.consumeIntendedPath()
+  → navigate(intendedPath || '/chat')
+
+User logs out via Sidebar or ChatPage:
+  → AuthContext.logout() called
+  → storage.clearAuth() (session_token KEPT)
+  → dispatch LOGOUT
+  → navigate('/chat')
+  → ChatPage shows "লগইন করুন" again
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 FINAL REQUIREMENTS — NON-NEGOTIABLE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-1.  Build ALL 4 pages and ALL components. Zero TODOs.
+1.  Do NOT rebuild any existing page from scratch.
+    Only add the minimum wiring code needed.
 
-2.  Bengali text: Hind Siliguri.
-    UI labels, numbers, dates, tags: Inter.
+2.  AuthProvider MUST be inside BrowserRouter
+    in App.jsx — not wrapping it from outside.
+    (Because AuthContext uses useNavigate.)
 
-3.  All 10 animations must be visible.
+3.  The loading screen must show while isLoading
+    is true — before any route renders. This
+    prevents a flash of the wrong page.
 
-4.  Live preview updates in real time as user
-    types in any form field. No submit needed.
-    Use debounce of 300ms on field changes.
+4.  Anonymous users MUST be able to use /chat
+    fully without logging in. The chat API calls
+    (createSession, sendMessage) must work with
+    just X-Session-Token header — no JWT needed.
 
-5.  Step navigation must animate (slide left/right)
-    when moving between form steps.
+5.  session_token must NEVER be deleted on logout.
+    Only JWT and user are cleared. This preserves
+    the anonymous user's chat history linkage.
 
-6.  Chat → Document bridge must work:
-    Set localStorage on chat page,
-    read it on document pages,
-    pre-fill fields, show banner.
+6.  After login: go to consumeIntendedPath().
+    After signup: always go to /chat.
+    After logout: always go to /chat.
 
-7.  Mock generation: 2 second loading spinner,
-    then success state with download buttons.
+7.  The "লগইন করুন" button in ChatPage TopBar
+    must be visible and working for anonymous users.
 
-8.  Copy share link must show "কপি হয়েছে ✓"
-    for exactly 2000ms then revert.
+8.  The user avatar, name, and logout option in
+    ChatPage TopBar must be visible for auth users.
 
-9.  3-dot card menu must close when clicking
-    anywhere outside it (click outside handler).
+9.  All API calls must go through src/services/api.js
+    — never use raw axios anywhere else in the project.
 
-10. Filter tabs must actually filter the
-    document cards by status.
+10. The .env file must exist with REACT_APP_API_URL.
+    No hardcoded localhost URLs inside components.
 
-11. Search input must filter cards by name
-    in real time (case-insensitive Bengali).
+11. If the backend returns the user object nested
+    inside response.data.data (double-wrapped),
+    unwrap correctly in authService.js:
+    const user = response?.data?.data
+               || response?.data
+               || response
 
-12. Design must be pixel-consistent with
-    dashboard and auth pages. Same exact
-    colors, shadows, radii, font sizes.
+12. CORS must allow the X-Session-Token header.
+    Verify this in Spring Boot before testing.
+```
 
-13. DocumentFormPage has NO sidebar —
-    it uses its own two-column layout
-    (form left, preview right) full viewport.
+---
 
-14. All other pages use the existing Sidebar
-    with "আমার দলিলপত্র" as active nav item.
+## What This Prompt Does — Summary
 
-15. All mock data in /data/ files.
-    No hardcoded data inside components.
+```
+Creates 5 new files:
+  storage.js          — all localStorage in one place
+  api.js              — Axios with interceptors
+  authService.js      — login / signup / me calls
+  chatService.js      — session / message / pdf calls
+  AuthContext.jsx     — global auth state + actions
+  ProtectedRoute.jsx  — redirects anonymous to /login
+  PublicRoute.jsx     — redirects auth users to /chat
+  GlobalErrorToast.jsx— shows server errors in Bengali
+  App.jsx             — all routes wired correctly
+
+Modifies 5 existing files minimally:
+  ChatPage.jsx    — add login button / user avatar
+  LoginPage.jsx   — replace mock with real auth
+  SignupPage.jsx  — replace mock with real auth
+  DashboardPage.jsx — use real user from AuthContext
+  Sidebar.jsx     — active route + real logout
 ```

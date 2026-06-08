@@ -2,6 +2,7 @@ package com.pothikar.protikerbackend.entity;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 
@@ -52,6 +53,16 @@ public class DocumentTemplate {
 
     @Column(name = "display_order", nullable = false)
     private short displayOrder = 0;
+
+    @Column(name = "icon_bg", length = 20)
+    private String iconBg;
+
+    @Column(name = "icon_color", length = 20)
+    private String iconColor;
+
+    @JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "submission_guide", columnDefinition = "json")
+    private String submissionGuide;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -175,6 +186,30 @@ public class DocumentTemplate {
 
     public void setDisplayOrder(short displayOrder) {
         this.displayOrder = displayOrder;
+    }
+
+    public String getIconBg() {
+        return iconBg;
+    }
+
+    public void setIconBg(String iconBg) {
+        this.iconBg = iconBg;
+    }
+
+    public String getIconColor() {
+        return iconColor;
+    }
+
+    public void setIconColor(String iconColor) {
+        this.iconColor = iconColor;
+    }
+
+    public String getSubmissionGuide() {
+        return submissionGuide;
+    }
+
+    public void setSubmissionGuide(String submissionGuide) {
+        this.submissionGuide = submissionGuide;
     }
 
     public LocalDateTime getCreatedAt() {

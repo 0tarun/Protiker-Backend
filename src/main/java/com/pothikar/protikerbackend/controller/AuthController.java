@@ -40,4 +40,23 @@ public class AuthController {
         }
         return ResponseEntity.badRequest().body(response);
     }
+
+    /**
+     * GET /api/auth/me
+     * বর্তমানে লগইন থাকা ইউজারের তথ্য রিট্রাইভ করে।
+     */
+    @GetMapping("/me")
+    public ResponseEntity<AuthResponse> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return ResponseEntity.status(401).body(AuthResponse.error("No valid token provided"));
+        }
+        
+        String token = authHeader.substring(7);
+        AuthResponse response = authService.getCurrentUser(token);
+        
+        if (response.isSuccess()) {
+            return ResponseEntity.ok(response);
+        }
+        return ResponseEntity.status(401).body(response);
+    }
 }

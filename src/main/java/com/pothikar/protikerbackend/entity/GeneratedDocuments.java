@@ -3,6 +3,8 @@ import com.pothikar.protikerbackend.enums.*;
 import com.pothikar.protikerbackend.enums.GenerationMethod;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 
 @Entity
@@ -40,6 +42,13 @@ public class GeneratedDocuments {
 
     @Column(name = "file_path", length = 512)
     private String filePath;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "form_data", columnDefinition = "json")
+    private String formData;
+
+    @Column(name = "generated_content", columnDefinition = "LONGTEXT")
+    private String generatedContent;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "file_format", nullable = false)
@@ -115,6 +124,22 @@ public class GeneratedDocuments {
 
     public void setFilePath(String filePath) {
         this.filePath = filePath;
+    }
+
+    public String getFormData() {
+        return formData;
+    }
+
+    public void setFormData(String formData) {
+        this.formData = formData;
+    }
+
+    public String getGeneratedContent() {
+        return generatedContent;
+    }
+
+    public void setGeneratedContent(String generatedContent) {
+        this.generatedContent = generatedContent;
     }
 
     public FileFormat getFileFormat() {

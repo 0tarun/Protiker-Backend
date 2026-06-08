@@ -8,8 +8,17 @@ public class RegisterRequest {
     private String phone;
     private String division;
     private String role;
+    private String sessionToken;
 
     public RegisterRequest() {
+    }
+
+    public String getSessionToken() {
+        return sessionToken;
+    }
+
+    public void setSessionToken(String sessionToken) {
+        this.sessionToken = sessionToken;
     }
 
     public String getName() {

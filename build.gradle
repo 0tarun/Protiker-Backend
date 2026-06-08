@@ -41,6 +41,9 @@ dependencies {
 
     // 🧩 JSON parsing for Gemini Embedding & Pinecone REST API responses
     implementation 'com.google.code.gson:gson:2.11.0'
+
+    // 📦 Jackson Databind required by Hibernate 6 for @JdbcTypeCode(SqlTypes.JSON)
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
 }
 
 tasks.named('test') {
