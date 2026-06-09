@@ -123,6 +123,37 @@ public class DocumentService {
     }
 
     @Transactional
+    public DocumentDetailDto updateDocument(User user, Long documentId, CreateDocumentRequest request) {
+        GeneratedDocuments document = documentsRepository.findByIdAndUser_Id(documentId, user.getId())
+                .orElseThrow(() -> new IllegalArgumentException("দলিল পাওয়া যায়নি।"));
+
+        if (document.getDocStatus() != DocStatus.DRAFT) {
+            throw new IllegalArgumentException("শুধুমাত্র খসড়া দলিল এডিট করা যাবে।");
+        }
+
+        DocumentTemplate template = document.getTemplate();
+        List<TemplateField> fields = fieldRepository.findByTemplate_IdOrderByStepAscDisplayOrderAsc(template.getId());
+        
+        Map<String, String> fieldValues = request.getFieldValues() != null
+                ? new HashMap<>(request.getFieldValues())
+                : new HashMap<>();
+
+        validateRequiredFields(fields, fieldValues, request.isSaveAsDraft());
+
+        document.setLanguage(parseLanguage(request.getLanguage()));
+        document.setGenerationMethod(parseGenerationMethod(request.getGenerationMethod()));
+        document.setDocStatus(request.isSaveAsDraft() ? DocStatus.DRAFT : DocStatus.GENERATED);
+        document.setFormData(gson.toJson(fieldValues));
+
+        if (!request.isSaveAsDraft()) {
+            document.setGeneratedContent(buildGeneratedContent(template, fields, fieldValues));
+        }
+
+        GeneratedDocuments saved = documentsRepository.save(document);
+        return toDocumentDetail(saved);
+    }
+
+    @Transactional
     public Optional<DocumentDetailDto> updateDocumentStatus(User user, Long documentId, String status) {
         return documentsRepository.findByIdAndUser_Id(documentId, user.getId()).map(doc -> {
             doc.setDocStatus(parseDocStatus(status));

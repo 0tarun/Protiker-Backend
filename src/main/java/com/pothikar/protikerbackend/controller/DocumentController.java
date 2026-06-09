@@ -105,6 +105,30 @@ public class DocumentController {
                 .orElse(unauthorized());
     }
 
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateDocument(
+            @PathVariable Long id,
+            @RequestBody CreateDocumentRequest body,
+            HttpServletRequest request
+    ) {
+        return requireUser(request)
+                .map(user -> {
+                    try {
+                        DocumentDetailDto updated = documentService.updateDocument(user, id, body);
+                        return ResponseEntity.ok(Map.of(
+                                "success", true,
+                                "data", updated
+                        ));
+                    } catch (IllegalArgumentException ex) {
+                        return ResponseEntity.badRequest().body(Map.of(
+                                "success", false,
+                                "message", ex.getMessage()
+                        ));
+                    }
+                })
+                .orElse(unauthorized());
+    }
+
     @PatchMapping("/{id}/status")
     public ResponseEntity<?> updateStatus(
             @PathVariable Long id,
