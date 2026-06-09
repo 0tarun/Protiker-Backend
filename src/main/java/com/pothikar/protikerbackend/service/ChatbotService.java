@@ -26,7 +26,8 @@ import java.util.stream.Collectors;
  * এই সার্ভিস তিনটি সিস্টেমকে সমন্বয় করে:
  * 1. MySQL (RagSource) — টেক্সট কন্টেন্ট ও মেটাডেটা সংরক্ষণ
  * 2. Pinecone — সেমান্টিক ভেক্টর সার্চ (768-dim embeddings)
- * 3. Gemini — embedding তৈরি (text-embedding-004) এবং চ্যাট উত্তর (gemini-2.0-flash)
+ * 3. Gemini — embedding তৈরি (text-embedding-004) এবং চ্যাট উত্তর
+ * (gemini-2.0-flash)
  *
  * ── PDF আপলোড ফ্লো ──
  * PDF → Extract Text → Split Chunks → Save to MySQL (get ID) →
@@ -51,7 +52,8 @@ public class ChatbotService {
     private String geminiChatModel;
 
     /**
-     * ফলব্যাক মডেল তালিকা — প্রাইমারি মডেলের কোটা শেষ হলে এগুলো ক্রমান্বয়ে চেষ্টা করা হবে।
+     * ফলব্যাক মডেল তালিকা — প্রাইমারি মডেলের কোটা শেষ হলে এগুলো ক্রমান্বয়ে চেষ্টা
+     * করা হবে।
      * প্রতিটি মডেলের নিজস্ব আলাদা কোটা থাকে।
      */
     @Value("${gemini.chat.fallback-models:gemini-2.0-flash-lite,gemini-2.5-flash}")
@@ -69,7 +71,7 @@ public class ChatbotService {
     private final RestTemplate restTemplate = new RestTemplate();
 
     // ══════════════════════════════════════════════════════════════════════
-    //  1. হাইব্রিড রিট্রিভাল — Pinecone সার্চ → MySQL ফেচ
+    // 1. হাইব্রিড রিট্রিভাল — Pinecone সার্চ → MySQL ফেচ
     // ══════════════════════════════════════════════════════════════════════
 
     /**
@@ -130,7 +132,8 @@ public class ChatbotService {
             }
 
             String context = contextBuilder.toString().trim();
-            log.info("✅ হাইব্রিড রিট্রিভাল সম্পন্ন। কন্টেক্সটের দৈর্ঘ্য: {} chars, {} টি চাঙ্ক", context.length(), matchedSources.size());
+            log.info("✅ হাইব্রিড রিট্রিভাল সম্পন্ন। কন্টেক্সটের দৈর্ঘ্য: {} chars, {} টি চাঙ্ক", context.length(),
+                    matchedSources.size());
             return context;
 
         } catch (Exception e) {
@@ -147,7 +150,7 @@ public class ChatbotService {
         log.info("🔄 Fallback keyword search চালানো হচ্ছে...");
         List<RagSource> allSources = ragSourceRepository.findAll();
         if (allSources.isEmpty()) {
-            return "ডাটাবেজে কোনো পিডিএফ ডেটা পাওয়া যায়নি।";
+            return "";
         }
 
         StringBuilder contextBuilder = new StringBuilder();
@@ -169,23 +172,22 @@ public class ChatbotService {
                 if (isMatch) {
                     contextBuilder.append(source.getContent()).append("\n---\n");
                     matchCount++;
-                    if (matchCount >= 3) break;
+                    if (matchCount >= 3)
+                        break;
                 }
             }
         }
 
-        // যদি keyword match ও না পায়, প্রথম ৩টি চাঙ্ক দিয়ে দেবে
+        // যদি keyword match ও না পায়, খালি স্ট্রিং রিটার্ন করবে
         if (contextBuilder.length() == 0) {
-            for (int i = 0; i < Math.min(3, allSources.size()); i++) {
-                contextBuilder.append(allSources.get(i).getContent()).append("\n---\n");
-            }
+            return "";
         }
 
         return contextBuilder.toString().trim();
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    //  2. মেইন চ্যাটবট রেসপন্স — কন্টেক্সট + প্রশ্ন → Gemini Chat
+    // 2. মেইন চ্যাটবট রেসপন্স — কন্টেক্সট + প্রশ্ন → Gemini Chat
     // ══════════════════════════════════════════════════════════════════════
 
     /**
@@ -206,6 +208,9 @@ public class ChatbotService {
 
         // হাইব্রিড রিট্রিভাল (Pinecone → MySQL)
         String context = retrieveRelevantContext(question);
+        String finalContext = (context == null || context.trim().isEmpty())
+                ? "RAG প্ল্যাটফর্মে কোনো প্রাসঙ্গিক তথ্য পাওয়া যায়নি।"
+                : context;
 
         // মডেল তালিকা তৈরি — প্রাইমারি + ফলব্যাক
         List<String> modelsToTry = new ArrayList<>();
@@ -226,10 +231,13 @@ public class ChatbotService {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        String systemInstruction = "তুমি NyayaSetu প্ল্যাটফর্মের একজন বিশেষজ্ঞ আইনি সহায়তাকারী এআই। "
+        String systemInstruction = "তুমি একটি চ্যাটবট। RAG প্ল্যাটফর্মে তথ্য না পেলে উত্তরের শুরুতে অবশ্যই বলবে: "
+                + "'আপনার নিজস্ব প্ল্যাটফর্মে প্রদত্ত উত্তর পাই নাই, তবে আমার নিজস্ব মতামত...' "
+                + "এবং এরপর তোমার নিজের জ্ঞান থেকে উত্তর দেবে।\n\n"
                 + "তোমাকে সাহায্য করার জন্য ডাটাবেজের পিডিএফ থেকে কিছু আসল অনুচ্ছেদ (Context) দেওয়া হলো। "
-                + "তুমি শুধুমাত্র এই অনুচ্ছেদের তথ্যের ওপর ভিত্তি করে ইউজারের প্রশ্নের উত্তর দেবে।\n\n"
-                + "ডাটাবেজ থেকে প্রাপ্ত আসল অনুচ্ছেদসমূহ:\n" + context + "\n\n"
+                + "যদি এই অনুচ্ছেদে (Context) ইউজারের প্রশ্নের উত্তর বা প্রাসঙ্গিক তথ্য থাকে, তবে সেই তথ্যের ওপর ভিত্তি করে উত্তর দাও। "
+                + "কিন্তু যদি এই অনুচ্ছেদে প্রশ্নের কোনো প্রাসঙ্গিক তথ্য না থাকে (অথবা যদি বলা থাকে 'RAG প্ল্যাটফর্মে কোনো প্রাসঙ্গিক তথ্য পাওয়া যায়নি'), তবে অবশ্যই উত্তরের শুরুতে বলবে 'আপনার নিজস্ব প্ল্যাটফর্মে প্রদত্ত উত্তর পাই নাই, তবে আমার নিজস্ব মতামত...' এবং তারপর তোমার নিজের জ্ঞান থেকে উত্তর দেবে।\n\n"
+                + "ডাটাবেজ থেকে প্রাপ্ত আসল অনুচ্ছেদসমূহ (Context):\n" + finalContext + "\n\n"
                 + "ইউজারের প্রশ্ন: " + question;
 
         Map<String, Object> textMap = new HashMap<>();
@@ -246,7 +254,8 @@ public class ChatbotService {
         // প্রতিটি মডেল ক্রমান্বয়ে চেষ্টা করা হবে (প্রতিটিতে retry সহ)
         for (int modelIdx = 0; modelIdx < modelsToTry.size(); modelIdx++) {
             String currentModel = modelsToTry.get(modelIdx);
-            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + currentModel + ":generateContent?key=" + geminiApiKey;
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + currentModel
+                    + ":generateContent?key=" + geminiApiKey;
 
             log.info("🤖 মডেল চেষ্টা করা হচ্ছে: {} ({}/{})", currentModel, modelIdx + 1, modelsToTry.size());
 
@@ -261,7 +270,8 @@ public class ChatbotService {
                     Map part = (Map) parts.get(0);
 
                     String answer = (String) part.get("text");
-                    log.info("✅ Gemini Chat থেকে উত্তর পাওয়া গেছে। মডেল: {}, দৈর্ঘ্য: {} chars", currentModel, answer.length());
+                    log.info("✅ Gemini Chat থেকে উত্তর পাওয়া গেছে। মডেল: {}, দৈর্ঘ্য: {} chars", currentModel,
+                            answer.length());
                     return answer;
 
                 } catch (HttpClientErrorException e) {
@@ -269,7 +279,8 @@ public class ChatbotService {
 
                     if (status == 404) {
                         // মডেল খুঁজে পাওয়া যায়নি — সরাসরি পরবর্তী মডেলে যাও
-                        log.warn("⚠️ মডেল '{}' পাওয়া যায়নি (404)। পরবর্তী ফলব্যাক মডেল চেষ্টা করা হবে...", currentModel);
+                        log.warn("⚠️ মডেল '{}' পাওয়া যায়নি (404)। পরবর্তী ফলব্যাক মডেল চেষ্টা করা হবে...",
+                                currentModel);
                         break;
                     } else if (status == 429) {
                         // একই মডেলে retry বাকি থাকলে backoff করে retry
@@ -307,7 +318,7 @@ public class ChatbotService {
     }
 
     // ══════════════════════════════════════════════════════════════════════
-    //  3. PDF প্রসেসিং — Parse → MySQL Save → Embed → Pinecone Upsert
+    // 3. PDF প্রসেসিং — Parse → MySQL Save → Embed → Pinecone Upsert
     // ══════════════════════════════════════════════════════════════════════
 
     /**
@@ -326,8 +337,8 @@ public class ChatbotService {
         log.info("📂 PDF প্রসেসিং শুরু: {} (size: {} bytes)", fileName, pdfFile.getSize());
 
         try (InputStream inputStream = pdfFile.getInputStream();
-             org.apache.pdfbox.pdmodel.PDDocument document =
-                     org.apache.pdfbox.Loader.loadPDF(inputStream.readAllBytes())) {
+                org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader
+                        .loadPDF(inputStream.readAllBytes())) {
 
             // ── ধাপ ১: PDF থেকে টেক্সট এক্সট্র্যাক্ট ──
             org.apache.pdfbox.text.PDFTextStripper stripper = new org.apache.pdfbox.text.PDFTextStripper();
@@ -380,10 +391,9 @@ public class ChatbotService {
                         metadata.put("chunk_id", "chunk-" + chunkCounter);
 
                         batchVectors.add(new VectorUpsertRequest(
-                                String.valueOf(mysqlId),   // Pinecone Vector ID = MySQL ID
+                                String.valueOf(mysqlId), // Pinecone Vector ID = MySQL ID
                                 embedding,
-                                metadata
-                        ));
+                                metadata));
 
                         // ── ধাপ ৬: MySQL-এ embedding JSON আপডেট ──
                         ragSource.setEmbedding(embedding.toString());
@@ -391,7 +401,8 @@ public class ChatbotService {
 
                         log.debug("✅ Chunk {} প্রসেস সম্পন্ন (MySQL ID={})", chunkCounter, mysqlId);
                     } else {
-                        log.warn("⚠️ Chunk {}-এর embedding খালি। MySQL-এ সেভ হয়েছে কিন্তু Pinecone-এ যাবে না।", chunkCounter);
+                        log.warn("⚠️ Chunk {}-এর embedding খালি। MySQL-এ সেভ হয়েছে কিন্তু Pinecone-এ যাবে না।",
+                                chunkCounter);
                     }
 
                 } catch (Exception embeddingError) {

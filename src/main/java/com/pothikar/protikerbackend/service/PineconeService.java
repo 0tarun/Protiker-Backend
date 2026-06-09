@@ -191,12 +191,16 @@ public class PineconeService {
                     String vectorId = match.get("id").getAsString();
                     float score = match.get("score").getAsFloat();
 
-                    try {
-                        Long mysqlId = Long.parseLong(vectorId);
-                        mysqlIds.add(mysqlId);
-                        log.debug("  🎯 Match #{}: Pinecone ID={}, MySQL ID={}, Score={}", i + 1, vectorId, mysqlId, score);
-                    } catch (NumberFormatException e) {
-                        log.warn("⚠️ Pinecone ID '{}' কে MySQL ID তে রূপান্তর করা যায়নি, স্কিপ করা হচ্ছে।", vectorId);
+                    if (score >= 0.65f) {
+                        try {
+                            Long mysqlId = Long.parseLong(vectorId);
+                            mysqlIds.add(mysqlId);
+                            log.debug("  🎯 Match #{}: Pinecone ID={}, MySQL ID={}, Score={}", i + 1, vectorId, mysqlId, score);
+                        } catch (NumberFormatException e) {
+                            log.warn("⚠️ Pinecone ID '{}' কে MySQL ID তে রূপান্তর করা যায়নি, স্কিপ করা হচ্ছে।", vectorId);
+                        }
+                    } else {
+                        log.debug("  ⏭️ Match #{}: Score={} below threshold (0.65), skipping.", i + 1, score);
                     }
                 }
             }

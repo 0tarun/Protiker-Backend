@@ -6,7 +6,6 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-
 import java.time.LocalDateTime;
 
 @Entity
@@ -37,20 +36,21 @@ public class ChatSessions {
     private boolean isSaved = false;
 
     @Column(name = "share_token", length = 128, unique = true)
-    private  String shareToken;
+    private String shareToken;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "session_status", nullable = false)
     private SessionStatus sessionStatus = SessionStatus.ACTIVE;
 
     @CreationTimestamp
-    @Column(name = "created_at",nullable = false, unique = false)
+    @Column(name = "created_at", nullable = false, unique = false)
     private LocalDateTime createAt;
 
     @UpdateTimestamp
     @Column(name = "update_at", nullable = false)
     private LocalDateTime updatedAt;
-    public ChatSessions(){
+
+    public ChatSessions() {
 
     }
 
