@@ -161,6 +161,14 @@ public class DocumentService {
         });
     }
 
+    @Transactional
+    public boolean deleteDocument(User user, Long documentId) {
+        return documentsRepository.findByIdAndUser_Id(documentId, user.getId()).map(doc -> {
+            documentsRepository.delete(doc);
+            return true;
+        }).orElse(false);
+    }
+
     public byte[] downloadDocumentPdf(User user, Long documentId) throws Exception {
         GeneratedDocuments doc = documentsRepository.findByIdAndUser_Id(documentId, user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("দলিল পাওয়া যায়নি।"));

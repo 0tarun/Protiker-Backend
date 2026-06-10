@@ -79,8 +79,8 @@ public class GeminiEmbeddingService {
             JsonObject requestBody = new JsonObject();
             requestBody.addProperty("model", "models/" + embeddingModel);
             requestBody.add("content", contentObj);
-            // 🔑 outputDimensionality সেট করা — gemini-embedding-001 ডিফল্টে 3072 দেয়,
-            // কিন্তু Pinecone index 768-dim, তাই API-কে বলতে হবে 768 দিতে
+            //  outputDimensionality set — gemini-embedding-001 defect 3072 ,
+            //  Pinecone index 768-dim,
             requestBody.addProperty("outputDimensionality", embeddingDimension);
 
             HttpHeaders headers = new HttpHeaders();

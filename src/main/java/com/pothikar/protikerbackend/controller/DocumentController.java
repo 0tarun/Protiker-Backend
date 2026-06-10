@@ -147,6 +147,32 @@ public class DocumentController {
                 )));
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteDocument(@PathVariable Long id, HttpServletRequest request) {
+        var userOpt = requireUser(request);
+        if (userOpt.isEmpty()) {
+            return unauthorized();
+        }
+        try {
+            boolean deleted = documentService.deleteDocument(userOpt.get(), id);
+            if (deleted) {
+                return ResponseEntity.ok(Map.of("success", true, "message", "দলিলটি সফলভাবে মুছে ফেলা হয়েছে।"));
+            } else {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                        "success", false,
+                        "message", "দলিল পাওয়া যায়নি।"
+                ));
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                    "success", false,
+                    "message", "সার্ভার এরর: " + e.getMessage(),
+                    "error", e.getClass().getName()
+            ));
+        }
+    }
+
     @GetMapping("/{id}/download")
     public ResponseEntity<?> downloadDocument(@PathVariable Long id, HttpServletRequest request) {
         return requireUser(request)

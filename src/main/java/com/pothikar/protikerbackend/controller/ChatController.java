@@ -8,8 +8,10 @@ import com.pothikar.protikerbackend.entity.ChatMessage;
 import com.pothikar.protikerbackend.repository.ChatSessionsRepository;
 import com.pothikar.protikerbackend.repository.ChatMessageRepository;
 import com.pothikar.protikerbackend.repository.UserCaseLogsRepository;
+import com.pothikar.protikerbackend.repository.UserRepository;
 import com.pothikar.protikerbackend.util.SessionAuthHelper;
 import com.pothikar.protikerbackend.dto.document.DocumentStatsDto;
+import org.springframework.jdbc.core.JdbcTemplate;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -20,7 +22,7 @@ import java.util.*;
 
 @RestController
 @RequestMapping("/api/chat")
-@CrossOrigin(origins = "http://localhost:5173") // ফ্রন্টএন্ড Vite dev server থেকে CORS অনুমতি
+@CrossOrigin(origins = "http://localhost:5173") // Frontend Vite dev server theke CORS request
 public class ChatController {
 
     @Autowired
@@ -41,25 +43,93 @@ public class ChatController {
     @Autowired
     private SessionAuthHelper sessionAuthHelper;
 
-    // 💬 ১. এআই চ্যাট এন্ডপয়েন্ট (ইউজার প্রশ্ন করবে, জেমিনি আরএজি ভেক্টর সার্চ করে
-    // উত্তর দেবে)
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+
+    //Ai chatbot endpoint (user question then jemini search on vector databased)
     @PostMapping("/ask")
-    public String askAi(@RequestParam String question, @RequestParam Long sessionId, @RequestParam Long userId) {
-        return chatbotService.askQuestion(question, sessionId, userId);
+    public String askAi(
+            @RequestParam String question,
+            @RequestParam Long sessionId,
+            @RequestParam Long userId,
+            HttpServletRequest request) {
+
+        Long resolvedUserId = userId;
+        Optional<User> resolvedUserOpt = sessionAuthHelper.resolveUser(request);
+        if (resolvedUserOpt.isPresent()) {
+            resolvedUserId = resolvedUserOpt.get().getId();
+        }
+
+        String answer = chatbotService.askQuestion(question, sessionId, resolvedUserId);
+
+        // If the user is logged in (resolvedUserId > 0), save the chat messages to the database
+        if (resolvedUserId != null && resolvedUserId > 0) {
+            try {
+                boolean sessionExists = chatSessionsRepository.existsById(sessionId);
+                if (!sessionExists) {
+                    // Insert session using JdbcTemplate to avoid Hibernate detached-merge issue with manual IDs
+                    jdbcTemplate.update(
+                        "INSERT INTO chat_sessions (id, user_id, titel, language, session_status, created_at, update_at, id_saved) VALUES (?, ?, ?, ?, ?, NOW(), NOW(), ?)",
+                        sessionId,
+                        resolvedUserId,
+                        question.length() > 50 ? question.substring(0, 47) + "..." : question,
+                        "BN",
+                        "ACTIVE",
+                        false
+                    );
+                } else {
+                    // Update updatedAt timestamp of the session
+                    jdbcTemplate.update(
+                        "UPDATE chat_sessions SET update_at = NOW() WHERE id = ?",
+                        sessionId
+                    );
+                }
+
+                // Save user message
+                jdbcTemplate.update(
+                    "INSERT INTO chat_messages (session_id, sender, input_mode, content, is_flagged, created_at) VALUES (?, ?, ?, ?, ?, NOW())",
+                    sessionId,
+                    "USER",
+                    "text",
+                    question,
+                    false
+                );
+
+                // Save Proti message
+                jdbcTemplate.update(
+                    "INSERT INTO chat_messages (session_id, sender, input_mode, content, is_flagged, created_at) VALUES (?, ?, ?, ?, ?, NOW())",
+                    sessionId,
+                    "PROTI",
+                    "text",
+                    answer,
+                    false
+                );
+            } catch (Exception e) {
+                System.err.println("Error saving chat history: " + e.getMessage());
+                e.printStackTrace();
+            }
+        }
+
+        return answer;
     }
 
-    // 📄 ২. পিডিএফ আপলোড এন্ডপয়েন্ট (পোস্টম্যানে form-data তে "file" কী দিয়ে
-    // পিডিএফ আপলোড করুন)
+
+    // PDF upload end point (post from postman)
     @PostMapping("/upload-pdf")
     public String uploadAndProcessPdf(@RequestParam("file") MultipartFile file) {
         if (file.isEmpty()) {
-            return "❌ কোনো ফাইল পাওয়া যায়নি! অনুগ্রহ করে একটি পিডিএফ ফাইল আপলোড করুন।";
+            return "! There is no file found. Try again.";
         }
         chatbotService.processPdfAndStoreEmbeddings(file);
-        return "🎉 " + file.getOriginalFilename() + " ফাইলটি সফলভাবে রিড করা হয়েছে এবং ডাটাবেজে সেভ হয়েছে!";
+        return " " + file.getOriginalFilename() + " File was read successfully and saved it databased";
     }
 
-    // 🕒 ৩. চ্যাট সেশনসমূহ রিট্রিভ এন্ডপয়েন্ট
+
+   // Chat Sessions Retrieve Endpoint
     @GetMapping("/sessions")
     public ResponseEntity<?> getUserSessions(HttpServletRequest request) {
         return sessionAuthHelper.resolveUser(request)
@@ -118,7 +188,7 @@ public class ChatController {
                 .orElse(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
-    // 📊 ৪. ড্যাশবোর্ড পরিসংখ্যান এন্ডপয়েন্ট
+     //Dashboard Statistics Endpoint
     @GetMapping("/stats")
     public ResponseEntity<?> getUserStats(HttpServletRequest request) {
         return sessionAuthHelper.resolveUser(request)
@@ -150,7 +220,7 @@ public class ChatController {
                 .orElse(ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }
 
-    // 💬 ৫. চ্যাট সেশনের মেসেজসমূহ রিট্রিভ এন্ডপয়েন্ট
+    //  Chat session messages retrieve endpoint
     @GetMapping("/session/{sessionId}/messages")
     public ResponseEntity<?> getSessionMessages(@PathVariable Long sessionId, HttpServletRequest request) {
         return sessionAuthHelper.resolveUser(request)
@@ -163,7 +233,7 @@ public class ChatController {
                         ));
                     }
                     ChatSessions session = optSession.get();
-                    // নিরাপত্তা চেক
+                    // security check
                     if (session.getUser() != null && !session.getUser().getId().equals(user.getId())) {
                         return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of(
                                 "success", false,

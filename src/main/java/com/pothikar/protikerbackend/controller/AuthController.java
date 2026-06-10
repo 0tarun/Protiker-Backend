@@ -15,10 +15,9 @@ public class AuthController {
     @Autowired
     private AuthService authService;
 
-    /**
-     * POST /api/auth/register
-     * নতুন ইউজার রেজিস্ট্রেশন এন্ডপয়েন্ট।
-     */
+
+//      POST /api/auth/register
+
     @PostMapping("/register")
     public ResponseEntity<AuthResponse> register(@RequestBody RegisterRequest request) {
         AuthResponse response = authService.register(request);
@@ -28,10 +27,9 @@ public class AuthController {
         return ResponseEntity.badRequest().body(response);
     }
 
-    /**
-     * POST /api/auth/login
-     * ইউজার লগইন এন্ডপয়েন্ট।
-     */
+
+//     POST /api/auth/login
+
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@RequestBody LoginRequest request) {
         AuthResponse response = authService.login(request);
@@ -41,10 +39,9 @@ public class AuthController {
         return ResponseEntity.badRequest().body(response);
     }
 
-    /**
-     * GET /api/auth/me
-     * বর্তমানে লগইন থাকা ইউজারের তথ্য রিট্রাইভ করে।
-     */
+
+//      GET /api/auth/me
+
     @GetMapping("/me")
     public ResponseEntity<AuthResponse> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader) {
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {

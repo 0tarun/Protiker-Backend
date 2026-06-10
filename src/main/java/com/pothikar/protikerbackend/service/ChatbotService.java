@@ -21,19 +21,18 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * 💬 চ্যাটবট সার্ভিস — হাইব্রিড RAG পাইপলাইন
- *
- * এই সার্ভিস তিনটি সিস্টেমকে সমন্বয় করে:
- * 1. MySQL (RagSource) — টেক্সট কন্টেন্ট ও মেটাডেটা সংরক্ষণ
- * 2. Pinecone — সেমান্টিক ভেক্টর সার্চ (768-dim embeddings)
- * 3. Gemini — embedding তৈরি (text-embedding-004) এবং চ্যাট উত্তর
+ *  chatbot service— Hybrid RAG pipeline
+ * Manage three system:
+ * 1. MySQL (RagSource) — Preserve external content and metadata
+ * 2. Pinecone — সSemantic Vector Search (768-dim embeddings)
+ * 3. Gemini — embedding create (text-embedding-004) and chat answer
  * (gemini-2.0-flash)
- *
- * ── PDF আপলোড ফ্লো ──
+
+ * ── PDF upload flow──
  * PDF → Extract Text → Split Chunks → Save to MySQL (get ID) →
  * Generate Embedding via Gemini → Upsert to Pinecone (ID = MySQL ID)
- *
- * ── প্রশ্ন-উত্তর ফ্লো ──
+
+ * ── Question answer flow ──
  * Question → Generate Embedding → Query Pinecone (top-3) →
  * Get MySQL IDs → Fetch Text from MySQL → Pass Context to Gemini Chat → Answer
  */
@@ -52,9 +51,7 @@ public class ChatbotService {
     private String geminiChatModel;
 
     /**
-     * ফলব্যাক মডেল তালিকা — প্রাইমারি মডেলের কোটা শেষ হলে এগুলো ক্রমান্বয়ে চেষ্টা
-     * করা হবে।
-     * প্রতিটি মডেলের নিজস্ব আলাদা কোটা থাকে।
+     * fallback model list — Primity model er kota sesh hoyegele aktar por akta kaj korbe
      */
     @Value("${gemini.chat.fallback-models:gemini-2.0-flash-lite,gemini-2.5-flash}")
     private String fallbackModelsConfig;
@@ -231,10 +228,9 @@ public class ChatbotService {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
 
-        String systemInstruction = "তুমি একটি চ্যাটবট। RAG প্ল্যাটফর্মে তথ্য না পেলে উত্তরের শুরুতে অবশ্যই বলবে: "
-                + "'আপনার নিজস্ব প্ল্যাটফর্মে প্রদত্ত উত্তর পাই নাই, তবে আমার নিজস্ব মতামত...' "
-                + "এবং এরপর তোমার নিজের জ্ঞান থেকে উত্তর দেবে।\n\n"
-                + "তোমাকে সাহায্য করার জন্য ডাটাবেজের পিডিএফ থেকে কিছু আসল অনুচ্ছেদ (Context) দেওয়া হলো। "
+        String systemInstruction = "তুমি একটি চ্যাটবট। RAG প্ল্যাটফর্মে প্রাসঙ্গিক তথ্য পাওয়া গেলে উত্তরের শুরুতে অবশ্যই প্রীতিজনকভাবে উল্লেখ করবে যে এটি প্ল্যাটফর্মের বা লাইব্রেরির তথ্যের ভিত্তিতে দেওয়া হয়েছে (যেমন: 'আমাদের প্ল্যাটফর্মের তথ্য অনুযায়ী...' বা 'প্রতিকার লাইব্রেরির নিবন্ধ অনুযায়ী...') এবং তথ্যগুলোর উপর ভিত্তি করে গুছিয়ে উত্তর দেবে।\n\n"
+                + "RAG প্ল্যাটফর্মে তথ্য না পেলে উত্তরের শুরুতে অবশ্যই বলবে: 'আপনার নিজস্ব প্ল্যাটফর্মে প্রদত্ত উত্তর পাই নাই, তবে আমার নিজস্ব মতামত...' এবং এরপর তোমার নিজের জ্ঞান থেকে উত্তর দেবে।\n\n"
+                + "তোমাকে সাহায্য করার জন্য ডাটাবেজের পিডিএফ এবং রাইটস লাইব্রেরি থেকে কিছু আসল অনুচ্ছেদ (Context) দেওয়া হলো। "
                 + "যদি এই অনুচ্ছেদে (Context) ইউজারের প্রশ্নের উত্তর বা প্রাসঙ্গিক তথ্য থাকে, তবে সেই তথ্যের ওপর ভিত্তি করে উত্তর দাও। "
                 + "কিন্তু যদি এই অনুচ্ছেদে প্রশ্নের কোনো প্রাসঙ্গিক তথ্য না থাকে (অথবা যদি বলা থাকে 'RAG প্ল্যাটফর্মে কোনো প্রাসঙ্গিক তথ্য পাওয়া যায়নি'), তবে অবশ্যই উত্তরের শুরুতে বলবে 'আপনার নিজস্ব প্ল্যাটফর্মে প্রদত্ত উত্তর পাই নাই, তবে আমার নিজস্ব মতামত...' এবং তারপর তোমার নিজের জ্ঞান থেকে উত্তর দেবে।\n\n"
                 + "ডাটাবেজ থেকে প্রাপ্ত আসল অনুচ্ছেদসমূহ (Context):\n" + finalContext + "\n\n"

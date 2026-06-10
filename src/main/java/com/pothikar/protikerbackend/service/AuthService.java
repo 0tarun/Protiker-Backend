@@ -22,18 +22,16 @@ public class AuthService {
 
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    /**
-     * নতুন ইউজার রেজিস্ট্রেশন।
-     * ইমেইল ডুপ্লিকেট চেক → পাসওয়ার্ড হ্যাশ → ইউজার সেভ → সেশন টোকেন রিটার্ন।
-     */
+    // new user registration
+    // email duplicate check -> password hash -> user information save -> session token return
     public AuthResponse register(RegisterRequest request) {
-        // ডুপ্লিকেট ইমেইল চেক
+        // Duplicate email check
         Optional<User> existing = userRepository.findByEmail(request.getEmail());
         if (existing.isPresent()) {
             return AuthResponse.error("এই ইমেইল ইতিমধ্যে ব্যবহৃত হচ্ছে।");
         }
 
-        // নতুন ইউজার তৈরি
+        // new user create
         User user = new User();
         user.setName(request.getName());
         user.setEmail(request.getEmail());
@@ -46,7 +44,12 @@ public class AuthService {
         user.setActive(true);
 
         if (request.getSessionToken() != null && !request.getSessionToken().isBlank()) {
-            user.setSessionToken(request.getSessionToken().trim());
+            String token = request.getSessionToken().trim();
+            if (userRepository.findBySessionToken(token).isPresent()) {
+                user.setSessionToken(UUID.randomUUID().toString());
+            } else {
+                user.setSessionToken(token);
+            }
         } else {
             user.setSessionToken(UUID.randomUUID().toString());
         }
@@ -54,6 +57,7 @@ public class AuthService {
         User saved = userRepository.save(user);
 
         return AuthResponse.success(
+                saved.getId(),
                 saved.getSessionToken(),
                 saved.getName(),
                 saved.getEmail(),
@@ -61,10 +65,10 @@ public class AuthService {
         );
     }
 
-    /**
-     * ইউজার লগইন।
-     * ইমেইল দিয়ে ইউজার খুঁজে → পাসওয়ার্ড ভেরিফাই → নতুন সেশন টোকেন জেনারেট।
-     */
+
+    //  user login
+    //  search by password using email → password varified → new session generate
+
     public AuthResponse login(LoginRequest request) {
         Optional<User> optUser = userRepository.findByEmail(request.getEmail());
         if (optUser.isEmpty()) {
@@ -77,11 +81,12 @@ public class AuthService {
             return AuthResponse.error("ইমেইল বা পাসওয়ার্ড সঠিক নয়।");
         }
 
-        // নতুন সেশন টোকেন জেনারেট
+        // new session generator
         user.setSessionToken(UUID.randomUUID().toString());
         userRepository.save(user);
 
         return AuthResponse.success(
+                user.getId(),
                 user.getSessionToken(),
                 user.getName(),
                 user.getEmail(),
@@ -89,10 +94,10 @@ public class AuthService {
         );
     }
 
-    /**
-     * ফ্রন্টএন্ড থেকে আসা role string কে enum-এ ম্যাপ করে।
-     * Frontend sends: citizen, ngo_worker, law_student, researcher
-     */
+
+     // Maps the role string coming from the frontend to an enum.
+     // Frontend sends: citizen, ngo_worker, law_student, researcher
+
     private Role mapRole(String role) {
         if (role == null || role.isBlank()) {
             return Role.CITIZEN;
@@ -104,9 +109,9 @@ public class AuthService {
         }
     }
 
-    /**
-     * Get currently logged-in user by session token.
-     */
+
+     // Get currently logged-in user by session token.
+
     public AuthResponse getCurrentUser(String token) {
         Optional<User> optUser = userRepository.findBySessionToken(token);
         if (optUser.isEmpty()) {
@@ -114,6 +119,7 @@ public class AuthService {
         }
         User user = optUser.get();
         return AuthResponse.success(
+                user.getId(),
                 user.getSessionToken(),
                 user.getName(),
                 user.getEmail(),

@@ -3,6 +3,7 @@ package com.pothikar.protikerbackend.dto;
 public class AuthResponse {
 
     private boolean success;
+    private Long id;
     private String sessionToken;
     private String name;
     private String email;
@@ -14,9 +15,10 @@ public class AuthResponse {
 
     // ── Static factory helpers ──
 
-    public static AuthResponse success(String sessionToken, String name, String email, String role) {
+    public static AuthResponse success(Long id, String sessionToken, String name, String email, String role) {
         AuthResponse res = new AuthResponse();
         res.success = true;
+        res.id = id;
         res.sessionToken = sessionToken;
         res.name = name;
         res.email = email;
@@ -80,5 +82,13 @@ public class AuthResponse {
 
     public void setMessage(String message) {
         this.message = message;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
     }
 }
