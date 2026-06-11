@@ -78,4 +78,10 @@ public interface LibraryArticleRepository extends JpaRepository<LibraryArticle, 
     @Transactional
     @Query("UPDATE LibraryArticle a SET a.status = 'APPROVED' WHERE a.status = '' OR a.status IS NULL")
     int approveLegacyArticles();
+
+    /**
+     * Batch count of APPROVED articles per category slug (single query, no N+1).
+     */
+    @Query("SELECT a.categorySlug, COUNT(a) FROM LibraryArticle a WHERE a.status = 'APPROVED' GROUP BY a.categorySlug")
+    List<Object[]> countApprovedGroupedByCategory();
 }

@@ -1,5 +1,6 @@
 package com.pothikar.protikerbackend.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -59,6 +60,7 @@ public class LibraryArticle {
     @Column(columnDefinition = "LONGTEXT")
     private String sections;
 
+    @JsonIgnore
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "author_id")
     private User author;

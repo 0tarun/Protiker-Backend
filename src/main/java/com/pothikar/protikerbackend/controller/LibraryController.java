@@ -27,6 +27,18 @@ public class LibraryController {
     private LibraryService libraryService;
 
     // ══════════════════════════════════════════
+    // 0. GET /api/library/home — Combined home page data (single call)
+    // ══════════════════════════════════════════
+
+    @GetMapping("/home")
+    public ResponseEntity<Map<String, Object>> getHomePageData(
+            @RequestParam(defaultValue = "3") int mostReadLimit,
+            @RequestParam(defaultValue = "5") int recentLimit
+    ) {
+        return ResponseEntity.ok(libraryService.getHomePageData(mostReadLimit, recentLimit));
+    }
+
+    // ══════════════════════════════════════════
     // 1. GET /api/library/categories
     // ══════════════════════════════════════════
 

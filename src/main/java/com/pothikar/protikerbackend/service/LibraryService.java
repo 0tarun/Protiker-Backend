@@ -41,9 +41,15 @@ public class LibraryService {
 
     public List<LegalCategories> getAllCategories() {
         List<LegalCategories> categories = categoryRepository.findByIsActiveTrueOrderByDisplayOrderAsc();
+
+        // Single batch count query instead of N+1
+        List<Object[]> counts = articleRepository.countApprovedGroupedByCategory();
+        Map<String, Long> countMap = new HashMap<>();
+        for (Object[] row : counts) {
+            countMap.put((String) row[0], (Long) row[1]);
+        }
         for (LegalCategories category : categories) {
-            long count = articleRepository.countByCategorySlugAndStatus(category.getSlug(), "APPROVED");
-            category.setArticleCount((int) count);
+            category.setArticleCount(countMap.getOrDefault(category.getSlug(), 0L).intValue());
         }
         return categories;
     }
@@ -55,6 +61,62 @@ public class LibraryService {
             category.setArticleCount((int) count);
         });
         return opt;
+    }
+
+    // ══════════════════════════════════════════
+    // Combined Home Page Data (single endpoint)
+    // ══════════════════════════════════════════
+
+    /**
+     * Returns all data needed for the library home page in one call:
+     * categories, most-read articles (summary), and recent articles (summary).
+     * Article summaries exclude heavy fields (sections, lawsCited) to reduce payload.
+     */
+    public Map<String, Object> getHomePageData(int mostReadLimit, int recentLimit) {
+        Map<String, Object> result = new LinkedHashMap<>();
+
+        // Categories with batch article counts
+        result.put("categories", getAllCategories());
+
+        // Most-read article summaries (no sections/lawsCited)
+        List<LibraryArticle> mostReadFull = articleRepository.findMostRead();
+        result.put("mostRead", mostReadFull.stream()
+                .limit(mostReadLimit)
+                .map(this::toArticleSummary)
+                .toList());
+
+        // Recent article summaries (no sections/lawsCited)
+        List<LibraryArticle> recentFull = articleRepository.findByStatusOrderByPublishedAtDesc("APPROVED");
+        result.put("recent", recentFull.stream()
+                .limit(recentLimit)
+                .map(this::toArticleSummary)
+                .toList());
+
+        return result;
+    }
+
+    /**
+     * Strip heavy fields for list views — keeps payload small and fast.
+     */
+    private Map<String, Object> toArticleSummary(LibraryArticle a) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", a.getId());
+        m.put("categorySlug", a.getCategorySlug());
+        m.put("slug", a.getSlug());
+        m.put("titleBn", a.getTitleBn());
+        m.put("difficulty", a.getDifficulty());
+        m.put("readTimeMins", a.getReadTimeMins());
+        m.put("viewCount", a.getViewCount());
+        m.put("avgRating", a.getAvgRating());
+        m.put("helpfulCount", a.getHelpfulCount());
+        m.put("notHelpfulCount", a.getNotHelpfulCount());
+        m.put("publishedAt", a.getPublishedAt());
+        m.put("tags", a.getTags());
+        m.put("status", a.getStatus());
+        // sections and lawsCited intentionally omitted for list views
+        // but indicate if article has sections (for "full article" badge)
+        m.put("hasSections", a.getSections() != null && !a.getSections().isBlank());
+        return m;
     }
 
     // ══════════════════════════════════════════
