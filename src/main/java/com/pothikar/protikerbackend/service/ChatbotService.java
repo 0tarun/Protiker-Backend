@@ -22,17 +22,20 @@ import java.util.stream.Collectors;
 
 /**
  *  chatbot service— Hybrid RAG pipeline
+ *  ---------------------------
  * Manage three system:
  * 1. MySQL (RagSource) — Preserve external content and metadata
- * 2. Pinecone — সSemantic Vector Search (768-dim embeddings)
+ * 2. Pinecone —Semantic Vector Search (768-dim embeddings)
  * 3. Gemini — embedding create (text-embedding-004) and chat answer
  * (gemini-2.0-flash)
 
- * ── PDF upload flow──
+ * PDF upload flow
+ * -------------------------
  * PDF → Extract Text → Split Chunks → Save to MySQL (get ID) →
  * Generate Embedding via Gemini → Upsert to Pinecone (ID = MySQL ID)
 
- * ── Question answer flow ──
+ *  Question answer flow
+ *  ----------------------------
  * Question → Generate Embedding → Query Pinecone (top-3) →
  * Get MySQL IDs → Fetch Text from MySQL → Pass Context to Gemini Chat → Answer
  */
@@ -67,21 +70,13 @@ public class ChatbotService {
 
     private final RestTemplate restTemplate = new RestTemplate();
 
-    // ══════════════════════════════════════════════════════════════════════
-    // 1. হাইব্রিড রিট্রিভাল — Pinecone সার্চ → MySQL ফেচ
-    // ══════════════════════════════════════════════════════════════════════
 
-    /**
-     * ইউজারের প্রশ্ন থেকে সবচেয়ে প্রাসঙ্গিক টেক্সট কন্টেন্ট বের করে।
-     *
-     * ফ্লো:
-     * 1. প্রশ্নের embedding তৈরি (Gemini text-embedding-004)
-     * 2. Pinecone-এ top-K similarity search
-     * 3. ম্যাচিং MySQL ID দিয়ে আসল টেক্সট ফেচ
-     *
-     * @param question ইউজারের প্রশ্ন
-     * @return প্রাসঙ্গিক কন্টেক্সট টেক্সট (একাধিক চাঙ্ক একত্রিত)
-     */
+    // 1. হাইব্রিড রিট্রিভাল — Pinecone সার্চ → MySQL ফেচ
+
+
+
+     // Gemini text-embedding-004->Pinecone-এ top-K similarity search->Mysql ID matching
+
     private String retrieveRelevantContext(String question) {
         try {
             // ✅ ধাপ ১: প্রশ্নের embedding তৈরি
@@ -102,7 +97,7 @@ public class ChatbotService {
                 return fallbackKeywordSearch(question);
             }
 
-            // ✅ ধাপ ৩: MySQL থেকে আসল টেক্সট কন্টেন্ট ফেচ (WHERE id IN (...))
+
             log.info("📥 MySQL থেকে {} টি রেকর্ড ফেচ করা হচ্ছে: IDs={}", matchedMySqlIds.size(), matchedMySqlIds);
             List<RagSource> matchedSources = ragSourceRepository.findByIdIn(matchedMySqlIds);
 
@@ -111,8 +106,8 @@ public class ChatbotService {
                 return fallbackKeywordSearch(question);
             }
 
-            // কন্টেক্সট তৈরি — Pinecone score অনুযায়ী অর্ডার বজায় রাখার জন্য
-            // matchedMySqlIds যে ক্রমে এসেছে সেই ক্রমে সাজানো
+            // context create —
+            // matchedMySqlIds
             Map<Long, RagSource> sourceMap = matchedSources.stream()
                     .collect(Collectors.toMap(RagSource::getId, s -> s));
 
@@ -139,10 +134,10 @@ public class ChatbotService {
         }
     }
 
-    /**
-     * Fallback: যদি Pinecone বা embedding API কাজ না করে,
-     * তাহলে পুরনো keyword matching ব্যবহার করে কন্টেক্সট বের করা হবে।
-     */
+
+    // * Fallback: if pinecone or embedding do not work,
+    // * keyword matching->exit
+
     private String fallbackKeywordSearch(String question) {
         log.info("🔄 Fallback keyword search চালানো হচ্ছে...");
         List<RagSource> allSources = ragSourceRepository.findAll();
@@ -175,7 +170,7 @@ public class ChatbotService {
             }
         }
 
-        // যদি keyword match ও না পায়, খালি স্ট্রিং রিটার্ন করবে
+
         if (contextBuilder.length() == 0) {
             return "";
         }
@@ -183,33 +178,21 @@ public class ChatbotService {
         return contextBuilder.toString().trim();
     }
 
-    // ══════════════════════════════════════════════════════════════════════
-    // 2. মেইন চ্যাটবট রেসপন্স — কন্টেক্সট + প্রশ্ন → Gemini Chat
-    // ══════════════════════════════════════════════════════════════════════
 
-    /**
-     * ইউজারের প্রশ্নের উত্তর দেয়।
-     *
-     * ফ্লো:
-     * 1. হাইব্রিড রিট্রিভাল দিয়ে প্রাসঙ্গিক কন্টেক্সট আনা
-     * 2. কন্টেক্সট + প্রশ্ন মিলিয়ে Gemini-2.0-flash-এ পাঠানো
-     * 3. AI উত্তর রিটার্ন করা
-     *
-     * @param question  ইউজারের প্রশ্ন
-     * @param sessionId চ্যাট সেশন ID
-     * @param userId    ইউজার ID
-     * @return AI-এর উত্তর
-     */
+    // 2. main chatbot response — context + question → Gemini Chat
+
+
+
     public String askQuestion(String question, Long sessionId, Long userId) {
         log.info("💬 নতুন প্রশ্ন পাওয়া গেছে: '{}' (session={}, user={})", question, sessionId, userId);
 
-        // হাইব্রিড রিট্রিভাল (Pinecone → MySQL)
+
         String context = retrieveRelevantContext(question);
         String finalContext = (context == null || context.trim().isEmpty())
                 ? "RAG প্ল্যাটফর্মে কোনো প্রাসঙ্গিক তথ্য পাওয়া যায়নি।"
                 : context;
 
-        // মডেল তালিকা তৈরি — প্রাইমারি + ফলব্যাক
+
         List<String> modelsToTry = new ArrayList<>();
         modelsToTry.add(geminiChatModel);
         if (fallbackModelsConfig != null && !fallbackModelsConfig.isBlank()) {
@@ -221,9 +204,9 @@ public class ChatbotService {
             }
         }
 
-        // Exponential backoff retry কনফিগারেশন
+        // Exponential backoff retry configuration
         int maxRetriesPerModel = 2;
-        long baseDelayMs = 2000; // প্রথম retry-তে 2 সেকেন্ড অপেক্ষা
+        long baseDelayMs = 2000;
 
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -247,7 +230,7 @@ public class ChatbotService {
 
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(contentsMap, headers);
 
-        // প্রতিটি মডেল ক্রমান্বয়ে চেষ্টা করা হবে (প্রতিটিতে retry সহ)
+       // try every model
         for (int modelIdx = 0; modelIdx < modelsToTry.size(); modelIdx++) {
             String currentModel = modelsToTry.get(modelIdx);
             String url = "https://generativelanguage.googleapis.com/v1beta/models/" + currentModel
@@ -274,12 +257,11 @@ public class ChatbotService {
                     int status = e.getStatusCode().value();
 
                     if (status == 404) {
-                        // মডেল খুঁজে পাওয়া যায়নি — সরাসরি পরবর্তী মডেলে যাও
                         log.warn("⚠️ মডেল '{}' পাওয়া যায়নি (404)। পরবর্তী ফলব্যাক মডেল চেষ্টা করা হবে...",
                                 currentModel);
                         break;
                     } else if (status == 429) {
-                        // একই মডেলে retry বাকি থাকলে backoff করে retry
+
                         if (attempt < maxRetriesPerModel) {
                             long delayMs = baseDelayMs * (1L << (attempt - 1)); // 2s, 4s
                             log.warn("⏳ মডেল '{}' rate limit (429)। {} ms পর retry হবে (attempt {}/{})...",
@@ -291,12 +273,10 @@ public class ChatbotService {
                                 return "দুঃখিত, অনুরোধ বাতিল হয়েছে।";
                             }
                         } else {
-                            // এই মডেলের সব retry শেষ — পরবর্তী ফলব্যাক মডেলে যাওয়া হবে
                             log.warn("⚠️ মডেল '{}' এর কোটা শেষ। পরবর্তী ফলব্যাক মডেল চেষ্টা করা হবে...", currentModel);
                             break;
                         }
                     } else {
-                        // অন্য HTTP error — সরাসরি ব্যর্থ
                         log.error("❌ Gemini Chat API ত্রুটি (HTTP {}, মডেল: {}): {}",
                                 status, currentModel, e.getMessage(), e);
                         return "দুঃখিত, জেমিনি এপিআই কানেকশনে সমস্যা হয়েছে: " + e.getMessage();
@@ -307,27 +287,12 @@ public class ChatbotService {
                 }
             }
         }
-
-        // সব মডেলের সব retry শেষ
         log.error("❌ সকল Gemini মডেলের ({}) কোটা শেষ হয়ে গেছে।", modelsToTry);
         return "দুঃখিত, জেমিনি এপিআই-এর সকল মডেলের কোটা শেষ হয়ে গেছে। কিছুক্ষণ পর আবার চেষ্টা করুন।";
     }
 
-    // ══════════════════════════════════════════════════════════════════════
     // 3. PDF প্রসেসিং — Parse → MySQL Save → Embed → Pinecone Upsert
-    // ══════════════════════════════════════════════════════════════════════
 
-    /**
-     * একটি PDF ফাইল প্রসেস করে:
-     * 1. PDFBox দিয়ে টেক্সট এক্সট্র্যাক্ট
-     * 2. 600-char চাঙ্কে ভাগ
-     * 3. প্রতিটি চাঙ্ক MySQL-এ সেভ (auto-increment ID পায়)
-     * 4. Gemini API দিয়ে 768-dim embedding তৈরি
-     * 5. Pinecone-এ upsert (Vector ID = MySQL ID)
-     * 6. MySQL-এ embedding JSON আপডেট
-     *
-     * @param pdfFile আপলোড করা PDF ফাইল
-     */
     public void processPdfAndStoreEmbeddings(MultipartFile pdfFile) {
         String fileName = pdfFile.getOriginalFilename();
         log.info("📂 PDF প্রসেসিং শুরু: {} (size: {} bytes)", fileName, pdfFile.getSize());
@@ -336,62 +301,56 @@ public class ChatbotService {
                 org.apache.pdfbox.pdmodel.PDDocument document = org.apache.pdfbox.Loader
                         .loadPDF(inputStream.readAllBytes())) {
 
-            // ── ধাপ ১: PDF থেকে টেক্সট এক্সট্র্যাক্ট ──
+            // text create from PDF
             org.apache.pdfbox.text.PDFTextStripper stripper = new org.apache.pdfbox.text.PDFTextStripper();
             String fullText = stripper.getText(document);
             log.info("📄 PDF থেকে এক্সট্র্যাক্ট করা টেক্সটের দৈর্ঘ্য: {} chars", fullText.length());
 
-            // লাইন ব্রেক ঠিক করা
             fullText = fullText.replaceAll("\\r?\\n", " ");
 
-            // ── ধাপ ২: চাঙ্কে ভাগ করা (600 chars) ──
+
             int chunkSize = 600;
             int chunkCounter = 1;
             int totalChunks = 0;
-
-            // ব্যাচ upsert-এর জন্য ভেক্টর সংগ্রহ করা
             List<VectorUpsertRequest> batchVectors = new ArrayList<>();
 
             for (int i = 0; i < fullText.length(); i += chunkSize) {
                 int end = Math.min(i + chunkSize, fullText.length());
                 String chunkText = fullText.substring(i, end).trim();
 
-                // খুব ছোট চাঙ্ক (৫০ char-এর কম) বাদ দেওয়া — এগুলোতে অর্থবহ তথ্য থাকে না
                 if (chunkText.length() <= 50) {
                     log.debug("⏭️ ছোট চাঙ্ক স্কিপ করা হচ্ছে (length={})", chunkText.length());
                     chunkCounter++;
                     continue;
                 }
 
-                // ── ধাপ ৩: MySQL-এ চাঙ্ক সেভ (auto-increment ID পাওয়ার জন্য) ──
+               // save my sql as an ID
                 RagSource ragSource = new RagSource();
                 ragSource.setDocumentName(fileName);
                 ragSource.setChunkId("chunk-" + chunkCounter);
                 ragSource.setContent(chunkText);
-                ragSource.setEmbedding("PENDING_EMBEDDING"); // Pinecone upsert-এর পর আপডেট হবে
+                ragSource.setEmbedding("PENDING_EMBEDDING");
 
                 ragSource = ragSourceRepository.save(ragSource);
                 Long mysqlId = ragSource.getId();
 
                 log.debug("💾 MySQL-এ সেভ হয়েছে: ID={}, chunk={}", mysqlId, "chunk-" + chunkCounter);
 
-                // ── ধাপ ৪: Gemini API দিয়ে embedding তৈরি ──
+                // embedding create using Gemini
                 try {
                     List<Float> embedding = geminiEmbeddingService.generateEmbedding(chunkText);
 
                     if (!embedding.isEmpty()) {
-                        // ── ধাপ ৫: Pinecone batch-এ যোগ করা ──
                         Map<String, Object> metadata = new HashMap<>();
                         metadata.put("mysql_id", mysqlId);
                         metadata.put("document_name", fileName);
                         metadata.put("chunk_id", "chunk-" + chunkCounter);
 
                         batchVectors.add(new VectorUpsertRequest(
-                                String.valueOf(mysqlId), // Pinecone Vector ID = MySQL ID
+                                String.valueOf(mysqlId),
                                 embedding,
                                 metadata));
 
-                        // ── ধাপ ৬: MySQL-এ embedding JSON আপডেট ──
                         ragSource.setEmbedding(embedding.toString());
                         ragSourceRepository.save(ragSource);
 
@@ -402,8 +361,6 @@ public class ChatbotService {
                     }
 
                 } catch (Exception embeddingError) {
-                    // Embedding ব্যর্থ হলেও MySQL-এর ডেটা থাকবে —
-                    // পরে re-run করে Pinecone-এ পুশ করা যাবে
                     log.warn("⚠️ Chunk {}-এর embedding তৈরিতে ত্রুটি (MySQL ID={}): {}. পরে retry করা যাবে।",
                             chunkCounter, mysqlId, embeddingError.getMessage());
                 }
@@ -412,7 +369,6 @@ public class ChatbotService {
                 chunkCounter++;
             }
 
-            // ── ধাপ ৭: ব্যাচে Pinecone-এ upsert করা ──
             if (!batchVectors.isEmpty()) {
                 log.info("📤 Pinecone-এ {} টি ভেক্টর batch upsert করা হচ্ছে...", batchVectors.size());
                 pineconeService.upsertVectorsBatch(batchVectors);

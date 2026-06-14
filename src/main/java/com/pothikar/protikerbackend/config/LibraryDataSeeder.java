@@ -86,9 +86,7 @@ public class LibraryDataSeeder {
         };
     }
 
-    // ══════════════════════════════════════════════════════════
     // Category library fields update
-    // ══════════════════════════════════════════════════════════
 
     private void seedCategoryFields(LegalCategoriesRepository repo) {
         updateOrCreateCategory(repo, "labour", "শ্রম অধিকার", "Labour Rights", "Briefcase",
@@ -170,9 +168,7 @@ public class LibraryDataSeeder {
         repo.save(cat);
     }
 
-    // ══════════════════════════════════════════════════════════
     // Full Article 1 — Labour: বেতন না পেলে কী করবেন?
-    // ══════════════════════════════════════════════════════════
 
     private LibraryArticle seedFullArticle1(LibraryArticleRepository repo) {
         LibraryArticle a = new LibraryArticle();
@@ -227,9 +223,8 @@ public class LibraryDataSeeder {
         return repo.save(a);
     }
 
-    // ══════════════════════════════════════════════════════════
+
     // Full Article 2 — House Rent: বাড়িওয়ালা উচ্ছেদ করতে পারবেন কখন?
-    // ══════════════════════════════════════════════════════════
 
     private LibraryArticle seedFullArticle2(LibraryArticleRepository repo) {
         LibraryArticle a = new LibraryArticle();
@@ -280,11 +275,7 @@ public class LibraryDataSeeder {
         )));
         return repo.save(a);
     }
-
-    // ══════════════════════════════════════════════════════════
     // Full Article 3 — Police: পুলিশ গ্রেফতার করলে আমার অধিকার?
-    // ══════════════════════════════════════════════════════════
-
     private LibraryArticle seedFullArticle3(LibraryArticleRepository repo) {
         LibraryArticle a = new LibraryArticle();
         a.setCategorySlug("police-arrest");
@@ -340,10 +331,7 @@ public class LibraryDataSeeder {
         return repo.save(a);
     }
 
-    // ══════════════════════════════════════════════════════════
     // 20 Stub Articles (2 per remaining category + extras)
-    // ══════════════════════════════════════════════════════════
-
     private void seedStubArticles(LibraryArticleRepository repo) {
         // Labour stubs
         stub(repo, "labour", "wrongful-termination", "অবৈধভাবে চাকরি থেকে বরখাস্ত হলে কী করবেন?", "medium", 6, 1234, "2026-05-15", "বরখাস্ত,শ্রমিক");

@@ -14,17 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 🌲 Pinecone Vector DB সার্ভিস
- *
- * Pinecone REST API ব্যবহার করে ভেক্টর upsert এবং similarity query পরিচালনা করে।
- * প্রতিটি ভেক্টরের ID হিসেবে MySQL-এর auto-increment ID ব্যবহার করা হয়,
- * যাতে Pinecone → MySQL ম্যাপিং সরাসরি সম্ভব হয়।
- *
- * API Endpoints:
- * - Upsert: POST {indexHost}/vectors/upsert
- * - Query:  POST {indexHost}/query
- */
+
 @Service
 public class PineconeService {
 
@@ -39,22 +29,16 @@ public class PineconeService {
     private final RestTemplate restTemplate = new RestTemplate();
     private final Gson gson = new Gson();
 
-    // ──────────────────────────────────────────────────────────────────────
-    //  UPSERT — একটি ভেক্টর Pinecone-এ আপলোড/আপডেট করা
-    // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * একটি ভেক্টর Pinecone-এ upsert করে।
-     *
-     * @param id        MySQL auto-increment ID (string হিসেবে, যেমন "50")
-     * @param embedding 768-dim float ভেক্টর
-     * @param metadata  অতিরিক্ত মেটাডেটা (mysql_id, document_name ইত্যাদি)
-     */
+    //  Update — vector Pinecone-update
+
+
+
     public void upsertVector(String id, List<Float> embedding, Map<String, Object> metadata) {
         String url = pineconeIndexHost + "/vectors/upsert";
 
         try {
-            // একটি ভেক্টর অবজেক্ট তৈরি
+
             JsonObject vectorObj = new JsonObject();
             vectorObj.addProperty("id", id);
             vectorObj.add("values", gson.toJsonTree(embedding));
@@ -86,17 +70,7 @@ public class PineconeService {
         }
     }
 
-    // ──────────────────────────────────────────────────────────────────────
-    //  BATCH UPSERT — একাধিক ভেক্টর একসাথে Pinecone-এ আপলোড করা
-    // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * একাধিক ভেক্টর ব্যাচে Pinecone-এ upsert করে (পারফরম্যান্সের জন্য)।
-     * Pinecone একটি upsert call-এ সর্বোচ্চ 100টি ভেক্টর সাপোর্ট করে,
-     * তাই এই মেথড অটোমেটিক 100-সাইজের ব্যাচে ভাগ করে পাঠায়।
-     *
-     * @param vectors VectorUpsertRequest লিস্ট (id, embedding, metadata সহ)
-     */
     public void upsertVectorsBatch(List<VectorUpsertRequest> vectors) {
         if (vectors == null || vectors.isEmpty()) {
             log.warn("⚠️ খালি ভেক্টর লিস্ট দিয়ে batch upsert কল করা হয়েছে।");
@@ -104,7 +78,7 @@ public class PineconeService {
         }
 
         String url = pineconeIndexHost + "/vectors/upsert";
-        int batchSize = 100; // Pinecone-এর প্রতি কল সর্বোচ্চ 100 ভেক্টর
+        int batchSize = 100;
 
         for (int i = 0; i < vectors.size(); i += batchSize) {
             int end = Math.min(i + batchSize, vectors.size());
@@ -137,27 +111,12 @@ public class PineconeService {
         }
     }
 
-    // ──────────────────────────────────────────────────────────────────────
-    //  QUERY — Pinecone-এ সিমিলারিটি সার্চ করে MySQL ID ফেরত দেওয়া
-    // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * একটি query embedding দিয়ে Pinecone-এ সবচেয়ে কাছের (similar) ভেক্টরগুলো খোঁজে।
-     *
-     * @param queryEmbedding ইউজারের প্রশ্নের 768-dim embedding
-     * @param topK           কতগুলো ফলাফল চাই (সাধারণত 3)
-     * @return ম্যাচিং MySQL ID গুলোর লিস্ট (Long হিসেবে)
-     */
+
     public List<Long> queryTopK(List<Float> queryEmbedding, int topK) {
         String url = pineconeIndexHost + "/query";
 
         try {
-            // Query request body:
-            // {
-            //   "vector": [0.1, 0.2, ...],
-            //   "topK": 3,
-            //   "includeMetadata": true
-            // }
             JsonObject requestBody = new JsonObject();
             requestBody.add("vector", gson.toJsonTree(queryEmbedding));
             requestBody.addProperty("topK", topK);
@@ -174,13 +133,6 @@ public class PineconeService {
                 throw new RuntimeException("Pinecone query failed with status: " + response.getStatusCode());
             }
 
-            // Response parsing:
-            // {
-            //   "matches": [
-            //     { "id": "50", "score": 0.95, "metadata": { "mysql_id": 50, ... } },
-            //     { "id": "23", "score": 0.89, "metadata": { "mysql_id": 23, ... } }
-            //   ]
-            // }
             JsonObject responseJson = gson.fromJson(response.getBody(), JsonObject.class);
             JsonArray matches = responseJson.getAsJsonArray("matches");
 
@@ -214,10 +166,7 @@ public class PineconeService {
         }
     }
 
-    // ──────────────────────────────────────────────────────────────────────
     //  HELPER — Common HTTP headers for Pinecone API
-    // ──────────────────────────────────────────────────────────────────────
-
     private HttpHeaders buildHeaders() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -225,17 +174,8 @@ public class PineconeService {
         return headers;
     }
 
-    // ──────────────────────────────────────────────────────────────────────
-    //  RECORD — Batch upsert-এর জন্য ডেটা ক্লাস
-    // ──────────────────────────────────────────────────────────────────────
 
-    /**
-     * Batch upsert-এর জন্য একটি ভেক্টর রিকোয়েস্ট।
-     *
-     * @param id        MySQL auto-increment ID (string)
-     * @param embedding 768-dim float ভেক্টর
-     * @param metadata  Pinecone মেটাডেটা
-     */
+    //  RECORD — Batch upsert-for data class
     public record VectorUpsertRequest(
             String id,
             List<Float> embedding,

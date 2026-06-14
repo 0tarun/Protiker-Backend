@@ -14,16 +14,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * 🧠 জেমিনি Embedding সার্ভিস
- *
- * Google Gemini text-embedding-004 মডেল ব্যবহার করে টেক্সটকে
- * 768-ডাইমেনশনের ভেক্টর এমবেডিংয়ে রূপান্তর করে।
- *
- * ব্যবহার:
- * - PDF চাঙ্ক আপলোডের সময় প্রতিটি চাঙ্কের embedding তৈরি করতে
- * - ইউজারের প্রশ্নের embedding তৈরি করে Pinecone-এ সার্চ করতে
- */
+
 @Service
 public class GeminiEmbeddingService {
 
@@ -41,13 +32,7 @@ public class GeminiEmbeddingService {
     private final RestTemplate restTemplate = new RestTemplate();
     private final Gson gson = new Gson();
 
-    /**
-     * একটি টেক্সট ইনপুট নিয়ে Gemini API থেকে 768-dim embedding ভেক্টর রিটার্ন করে।
-     *
-     * @param text এমবেড করার জন্য টেক্সট (চাঙ্ক বা প্রশ্ন)
-     * @return 768টি float মানের লিস্ট (embedding vector)
-     * @throws RuntimeException যদি API কল ব্যর্থ হয়
-     */
+
     public List<Float> generateEmbedding(String text) {
         if (text == null || text.isBlank()) {
             log.warn("⚠️ খালি বা null টেক্সট দিয়ে embedding তৈরির চেষ্টা করা হয়েছে। শূন্য ভেক্টর রিটার্ন করা হচ্ছে।");
@@ -61,12 +46,7 @@ public class GeminiEmbeddingService {
         );
 
         try {
-            // Request body তৈরি:
-            // {
-            //   "model": "models/gemini-embedding-001",
-            //   "content": { "parts": [{ "text": "..." }] },
-            //   "outputDimensionality": 768  ← Pinecone index-এর dimension-এর সাথে মিলানো
-            // }
+
             JsonObject textPart = new JsonObject();
             textPart.addProperty("text", text);
 
@@ -79,8 +59,7 @@ public class GeminiEmbeddingService {
             JsonObject requestBody = new JsonObject();
             requestBody.addProperty("model", "models/" + embeddingModel);
             requestBody.add("content", contentObj);
-            //  outputDimensionality set — gemini-embedding-001 defect 3072 ,
-            //  Pinecone index 768-dim,
+
             requestBody.addProperty("outputDimensionality", embeddingDimension);
 
             HttpHeaders headers = new HttpHeaders();
@@ -97,12 +76,6 @@ public class GeminiEmbeddingService {
                 throw new RuntimeException("Gemini Embedding API returned status: " + response.getStatusCode());
             }
 
-            // Response parsing:
-            // {
-            //   "embedding": {
-            //     "values": [0.0123, -0.0456, ...]  ← 768 floats
-            //   }
-            // }
             JsonObject responseJson = gson.fromJson(response.getBody(), JsonObject.class);
             JsonObject embeddingObj = responseJson.getAsJsonObject("embedding");
             JsonArray valuesArray = embeddingObj.getAsJsonArray("values");

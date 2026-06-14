@@ -17,10 +17,7 @@ import com.pothikar.protikerbackend.dto.library.ReviewArticleRequest;
 import java.time.LocalDate;
 import java.util.*;
 
-/**
- * LibraryService — Rights Library (অধিকার লাইব্রেরি) business logic.
- * Handles categories, articles, search, and voting.
- */
+
 @Service
 public class LibraryService {
 
@@ -35,9 +32,9 @@ public class LibraryService {
     @Autowired
     private LibraryRAGService libraryRAGService;
 
-    // ══════════════════════════════════════════
+
     // Categories
-    // ══════════════════════════════════════════
+
 
     public List<LegalCategories> getAllCategories() {
         List<LegalCategories> categories = categoryRepository.findByIsActiveTrueOrderByDisplayOrderAsc();
@@ -63,15 +60,8 @@ public class LibraryService {
         return opt;
     }
 
-    // ══════════════════════════════════════════
     // Combined Home Page Data (single endpoint)
-    // ══════════════════════════════════════════
 
-    /**
-     * Returns all data needed for the library home page in one call:
-     * categories, most-read articles (summary), and recent articles (summary).
-     * Article summaries exclude heavy fields (sections, lawsCited) to reduce payload.
-     */
     public Map<String, Object> getHomePageData(int mostReadLimit, int recentLimit) {
         Map<String, Object> result = new LinkedHashMap<>();
 
@@ -119,9 +109,9 @@ public class LibraryService {
         return m;
     }
 
-    // ══════════════════════════════════════════
+
     // Articles
-    // ══════════════════════════════════════════
+
 
     public List<LibraryArticle> getArticlesByCategory(String categorySlug) {
         return articleRepository.findByCategorySlugAndStatusOrderByPublishedAtDesc(categorySlug, "APPROVED");
@@ -147,9 +137,9 @@ public class LibraryService {
         return all.stream().limit(limit).toList();
     }
 
-    // ══════════════════════════════════════════
+
     // Search
-    // ══════════════════════════════════════════
+
 
     public Map<String, Object> searchLibrary(String query) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -163,9 +153,9 @@ public class LibraryService {
         return result;
     }
 
-    // ══════════════════════════════════════════
+
     // Voting
-    // ══════════════════════════════════════════
+
 
     @Transactional
     public Map<String, Integer> vote(Long articleId, boolean helpful) {
@@ -189,9 +179,9 @@ public class LibraryService {
         return counts;
     }
 
-    // ══════════════════════════════════════════
+
     // Contribution & Moderation
-    // ══════════════════════════════════════════
+
 
     @Transactional
     public LibraryArticle submitArticle(User author, SubmitArticleRequest request) {

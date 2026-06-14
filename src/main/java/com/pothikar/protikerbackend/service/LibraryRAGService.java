@@ -15,12 +15,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 
-/**
- * LibraryRAGService — Indexes Rights Library article sections into
- * the RAG pipeline (MySQL RagSource + Pinecone) so the AI chatbot
- * (Proti) can retrieve library content as context when answering
- * user questions.
- */
+
 @Service
 public class LibraryRAGService {
 
@@ -36,16 +31,7 @@ public class LibraryRAGService {
     @Autowired
     private PineconeService pineconeService;
 
-    /**
-     * Index all sections of a full article into the RAG pipeline.
-     * Skips stub articles (sections == null).
-     *
-     * For each section:
-     * 1. Build searchable text from heading + content + checklist + steps
-     * 2. Save to MySQL (RagSource)
-     * 3. Generate Gemini embedding (768-dim)
-     * 4. Upsert to Pinecone
-     */
+
     public void indexArticle(LibraryArticle article) {
         if (article.getSections() == null || article.getSections().isBlank()) {
             log.debug("⏭️ Stub article skipped for RAG indexing: {}", article.getSlug());

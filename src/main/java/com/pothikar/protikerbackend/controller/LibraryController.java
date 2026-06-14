@@ -16,7 +16,7 @@ import org.springframework.http.HttpStatus;
 import java.util.*;
 
 /**
- * LibraryController — Public REST API for the Rights Library (অধিকার লাইব্রেরি).
+ * LibraryController — Public REST API for the Rights Library
  * All endpoints are public — no authentication required.
  */
 @RestController
@@ -26,9 +26,8 @@ public class LibraryController {
     @Autowired
     private LibraryService libraryService;
 
-    // ══════════════════════════════════════════
     // 0. GET /api/library/home — Combined home page data (single call)
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/home")
     public ResponseEntity<Map<String, Object>> getHomePageData(
@@ -38,18 +37,18 @@ public class LibraryController {
         return ResponseEntity.ok(libraryService.getHomePageData(mostReadLimit, recentLimit));
     }
 
-    // ══════════════════════════════════════════
+
     // 1. GET /api/library/categories
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/categories")
     public ResponseEntity<List<LegalCategories>> getAllCategories() {
         return ResponseEntity.ok(libraryService.getAllCategories());
     }
 
-    // ══════════════════════════════════════════
+
     // 2. GET /api/library/categories/{slug}
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/categories/{slug}")
     public ResponseEntity<LegalCategories> getCategoryBySlug(@PathVariable String slug) {
@@ -58,9 +57,9 @@ public class LibraryController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // ══════════════════════════════════════════
+
     // 3. GET /api/library/categories/{categorySlug}/articles
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/categories/{categorySlug}/articles")
     public ResponseEntity<List<LibraryArticle>> getArticlesByCategory(@PathVariable String categorySlug) {
@@ -82,9 +81,9 @@ public class LibraryController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    // ══════════════════════════════════════════
+
     // 5. GET /api/library/articles/most-read?limit=3
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/articles/most-read")
     public ResponseEntity<List<LibraryArticle>> getMostRead(
@@ -93,9 +92,9 @@ public class LibraryController {
         return ResponseEntity.ok(libraryService.getMostReadArticles(limit));
     }
 
-    // ══════════════════════════════════════════
+
     // 6. GET /api/library/articles/recent?limit=5
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/articles/recent")
     public ResponseEntity<List<LibraryArticle>> getRecent(
@@ -104,9 +103,9 @@ public class LibraryController {
         return ResponseEntity.ok(libraryService.getRecentArticles(limit));
     }
 
-    // ══════════════════════════════════════════
+
     // 7. GET /api/library/search?query={q}
-    // ══════════════════════════════════════════
+
 
     @GetMapping("/search")
     public ResponseEntity<Map<String, Object>> search(@RequestParam String query) {
@@ -119,10 +118,10 @@ public class LibraryController {
         return ResponseEntity.ok(libraryService.searchLibrary(query.trim()));
     }
 
-    // ══════════════════════════════════════════
+
     // 8. POST /api/library/articles/{id}/vote
-    //    Body: { "helpful": true/false }
-    // ══════════════════════════════════════════
+
+
 
     @PostMapping("/articles/{id}/vote")
     public ResponseEntity<Map<String, Integer>> vote(
@@ -155,9 +154,9 @@ public class LibraryController {
         ));
     }
 
-    // ══════════════════════════════════════════
+
     // 9. POST /api/library/articles/submit
-    // ══════════════════════════════════════════
+
     @PostMapping("/articles/submit")
     public ResponseEntity<?> submitArticle(
             @RequestBody SubmitArticleRequest body,
@@ -183,9 +182,9 @@ public class LibraryController {
         }
     }
 
-    // ══════════════════════════════════════════
+
     // 10. GET /api/library/articles/my-submissions
-    // ══════════════════════════════════════════
+
     @GetMapping("/articles/my-submissions")
     public ResponseEntity<?> getMySubmissions(HttpServletRequest request) {
         Optional<User> userOpt = requireUser(request);
@@ -199,9 +198,9 @@ public class LibraryController {
         ));
     }
 
-    // ══════════════════════════════════════════
+
     // 11. GET /api/library/articles/pending
-    // ══════════════════════════════════════════
+
     @GetMapping("/articles/pending")
     public ResponseEntity<?> getPendingArticles(HttpServletRequest request) {
         Optional<User> userOpt = requireUser(request);
@@ -223,9 +222,9 @@ public class LibraryController {
         }
     }
 
-    // ══════════════════════════════════════════
+
     // 12. POST /api/library/articles/{id}/review
-    // ══════════════════════════════════════════
+
     @PostMapping("/articles/{id}/review")
     public ResponseEntity<?> reviewArticle(
             @PathVariable Long id,
